@@ -6,4 +6,3 @@ mygo_windows_*.syso
 *.test
 __pycache__/
 /quire
-/.TMP/*.log
