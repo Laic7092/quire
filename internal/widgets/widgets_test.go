@@ -3,6 +3,7 @@ package widgets
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laix/quire/internal/icons"
 )
@@ -12,21 +13,20 @@ import (
 // a chosen row keeps its tint while the pointer is over it.
 func TestRowBackgroundPicksTheStrongestState(t *testing.T) {
 	var (
-		hover, accent      ui.Color
-		plain, over        ui.Color
-		chosen, chosenOver ui.Color
+		hover, accent      s.Color
+		plain, over        s.Color
+		chosen, chosenOver s.Color
 	)
-	tt := ui.NewTester(func(c *ui.Context) {
-		theme := c.Theme()
-		hover, accent = theme.SurfaceHover, theme.Accent
-		plain = RowBackground(c, false, false)
-		over = RowBackground(c, true, false)
-		chosen = RowBackground(c, false, true)
-		chosenOver = RowBackground(c, true, true)
+	tt := ui.NewTester(func() {
+		hover, accent = s.Palette.SurfaceHover, s.Palette.Accent
+		plain = RowBackground(false, false)
+		over = RowBackground(true, false)
+		chosen = RowBackground(false, true)
+		chosenOver = RowBackground(true, true)
 	}, 200, 100)
 	tt.Frame()
 
-	if plain != ui.Transparent {
+	if plain != s.Transparent {
 		t.Errorf("a plain row is filled with %v, want transparent", plain)
 	}
 	if over != hover {
@@ -44,13 +44,13 @@ func TestRowBackgroundPicksTheStrongestState(t *testing.T) {
 // a heading carries its label, and a toolbar glyph is named for assistive
 // technology and for tests.
 func TestPanelPiecesBuild(t *testing.T) {
-	built := func(c *ui.Context) {
-		SectionTitle(c, "Chapters")
-		Empty(c, "Nothing here", "Open a book first")
-		GlyphButton(c, icons.Search, "Find", "Find in the book")
-		TextGlyph(c, "Aa", "Display settings", "Themes & Settings")
-		IconButton(c, icons.Bookmark, "Bookmark", "Bookmark this page")
-		SmallButton(c, "Reset", "Reset the settings")
+	built := func() {
+		SectionTitle("Chapters")
+		Empty("Nothing here", "Open a book first")
+		GlyphButton(icons.Search, "Find", "Find in the book")
+		TextGlyph("Aa", "Display settings", "Themes & Settings")
+		IconButton(icons.Bookmark, "Bookmark", "Bookmark this page")
+		SmallButton("Reset", "Reset the settings")
 	}
 	tt := ui.NewTester(built, 400, 400)
 	tt.Frame()

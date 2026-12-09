@@ -31,6 +31,9 @@ import (
 	"github.com/laix/quire/locales"
 )
 
+// TODO(mygo 1.0): ui.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
+// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
+// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // app is one window's reader state. The view builds that window's interface
 // from it on the UI thread; background work publishes results through
 // Window.Update. The state the app shares between windows lives on its desk.
@@ -40,6 +43,60 @@ type app struct {
 	// reader built by hand, as the tests do.
 	desk *desk
 	win  *mygo.Window
+	// rev drives the 1.0 retained view as the old immediate-mode view did:
+	// every frame bumps it, and the whole view is made again. See view().
+	// ctx is the window's own context, kept from the view's build: the keys and
+	// the bindings read the window's values from it, which must not ask for the
+	// current window — a flush can reach them with none.
+	ctx  *ui.Context
+	size ui.Reader[ui.Size]
+	// state is what the app's fields say, as one signal: the window is made
+	// once (see viewKey), and everything in it that shows those fields is a
+	// binding on this, read again when the app says its state moved (changed).
+	state *ui.Signal[uint64]
+	// look is what the window's layers are made for: it moves when the app says
+	// something changed, and not when a frame reads the app again (see reread).
+	look *ui.Signal[uint64]
+	// dirty counts what the app says changed, and synced is how much of it the
+	// window has been told: the signal is written from the frame, where its
+	// effects belong (see changed and frame).
+	dirty  uint64
+	synced uint64
+	// frameStart is when the frame's own pass began, and what a window made
+	// during the frame is measured from (see perfhud).
+	frameStart time.Time
+	// builtNow says this frame made the window it shows: what the monitor
+	// reports as a frame that built (see perfhud and readerKey), and built
+	// counts the times it was made at all.
+	builtNow bool
+	built    uint64
+	// loop is the window's frame loop, kept so input and a change can ask for
+	// the frames it needs: a window at rest draws none.
+	loop *ui.FrameLoop
+	// want says the next frame has something to show: a change made during a
+	// frame asks for the one after it, and a loop that stopped itself at the end
+	// of this frame would drop the ask (see view).
+	want bool
+	// made is the key the reading window was last made for: a gesture under way
+	// keeps it, so what the pointer holds is not made anew mid-drag (see
+	// readerKey).
+	made readerKey
+	// tick marks a frame dirty while a pointer gesture is under way. The view
+	// is not made again then, because the element the pointer was captured on
+	// must stay mounted for its moves and release to arrive.
+	tick *ui.Signal[uint64]
+	// hold keeps the view from being made again while a pointer press is held:
+	// a press whose element went is a click that never lands, because the
+	// release no longer finds what went down (see watchPress). holdFrames
+	// counts the frames it has held, so a release that never comes — a native
+	// menu took the pointer, or the window lost it — costs a moment, not the
+	// window.
+	hold       bool
+	holdFrames int
+	// coverHover is the book whose cover the pointer rests on, if any: the
+	// control that takes it off the shelf shows with the pointer, as the
+	// immediate-mode view's Hovered did.
+	coverHover string
 	// winShared is the same window for background goroutines, which must not
 	// read the UI thread's field. The UI thread writes both together.
 	winShared atomic.Pointer[mygo.Window]
@@ -63,7 +120,7 @@ type app struct {
 	opening string
 	// services are the window's clipboard and redraw handles, kept from the
 	// last frame for menu commands that run outside a build.
-	services ui.Services
+	services uiServices
 	// menuCopy is the Edit menu's page-copy item, and menuCopyOn the enabled
 	// state it was last given: the view only touches the native menu when the
 	// selection changes.
@@ -152,21 +209,25 @@ type app struct {
 	failH    float32
 	failSize float32
 
-	body ui.Handle
-	area ui.Handle
+	body ui.Element
+	area ui.Element
 	// surface is the paper the reading view prints on: the column that covers the
 	// whole window, under the bars and the panels. It is what says the sheet
 	// reaches the window's edges, whatever the chrome over it is doing.
-	surface ui.Handle
+	surface ui.Element
 	// headBar is the reading bar, and headLeft and headRight the groups of
 	// controls at its ends: the book's name in the middle is given the room
 	// they leave it, measured on the committed frame. headPlace is the place
 	// it was last given, so a frame that measures a different one asks for the
 	// frame that draws it.
-	headBar   ui.Handle
-	headLeft  ui.Handle
-	headRight ui.Handle
+	headBar   ui.Element
+	headLeft  ui.Element
+	headRight ui.Element
 	headPlace titlePlace
+	// measured are the committed boxes the old per-frame view read during the
+	// build: they are taken before the 1.0 view is made again, since making it
+	// replaces the elements whose geometry it wants.
+	mSurface, mArea, mBody, mHeadBar, mHeadLeft, mHeadRight ui.Rect
 
 	// sel is the text the reader dragged over, and selQuads its rectangles for
 	// the current layout; selDragging marks a press that is still down,
@@ -182,6 +243,9 @@ type app struct {
 	selCopied   int
 	pressX      float32
 	pressY      float32
+	// focusPage keeps the page's focus across the 1.0 view's remakes after a
+	// press on it, until a text field takes the keys instead.
+	focusPage bool
 	// hitQuads holds the rectangles of each search hit, by hit index, for the
 	// match veils: empty until a search has results on this layout.
 	hitQuads [][]render.SelectionQuad
@@ -230,8 +294,8 @@ type app struct {
 	boxH  float32
 	// layScroll is the mode of the layout on screen; scrollY is where the
 	// scrolling column's viewport starts in the flow's content coordinates, and
-	// tileH the height of one of its tiles; scrollChapter is the chapter the
-	// panels were last rebuilt for.
+	// tileH the height of one of its tiles — the unit the layout is sliced in;
+	// scrollChapter is the chapter the panels were last rebuilt for.
 	layScroll bool
 	// layGen counts the layouts published for the open book, so a place the
 	// trail remembers can tell whether its scrolling offset still names the
@@ -239,68 +303,28 @@ type app struct {
 	layGen  int
 	scrollY float32
 	tileH   float32
-	// tiles holds the scrolling column's tiles as canvases, drawn once for the
-	// layout, paper and screen scale and composited after that (see tileCache).
-	tiles tileCache
-	// tileWork draws the column's tiles off the frame's thread: the one thing a
-	// scrolling frame cannot afford (see tileworker.go).
-	tileWork *tileWorker
+	// strips holds the scrolling column baked as pixels, drawn once for the
+	// layout, paper and screen scale and sampled after that (see strips.go).
+	strips stripCache
+	// stripWork bakes the column's strips off the frame's thread: the one thing
+	// a scrolling frame cannot afford (see stripworker.go).
+	stripWork *stripWorker
 	// atlasKey is the window size, type and ratio the glyph atlas' budget was
 	// last fitted to, so a frame only does the arithmetic when one moves.
 	atlasKey [5]float32
-	// gpu is the tiles drawn in canvases of the renderer's, used instead of the
-	// worker when the setting says so (see tiles.go).
-	gpu gpuTiles
-	// warmAsked is the frame each tile was last asked to be warmed for, so a
-	// frame does not ask again for one the worker has already walked.
-	warmAsked map[int]int64
-	// tileImgs are the book's images, kept for the worker's painter: it is made
+	// bookImgs are the book's images, kept for the baker's painter: it is made
 	// when the column first scrolls, after the book was opened.
-	tileImgs map[render.ImageID][]byte
+	bookImgs map[render.ImageID][]byte
 	// hud is the performance monitor at the window's right edge, off unless the
 	// reader asked for it (see perfhud.go).
 	hud hud
-	// viewTop and devScale are where the column's viewport was drawn and at what
-	// ratio, as of the last frame: a glide is over when the place it owes draws
-	// the same picture as the place it stands at (see (*app).landed).
-	viewTop  float32
-	devScale float32
-	// drawnY is the place the column was drawn at on the last frame, and
-	// drawnSet whether there was one: a column that has not moved since stands
-	// on the device grid, one that is moving stands between its pixels (see
-	// drawScroll).
-	drawnY   float32
-	drawnSet bool
-	// scrollVel is how fast the column is moving, in DIPs a second: a glide comes
-	// up to the rate its debt implies over scrollRamp, and a frame moves what
-	// that speed covers (see (*app).step).
-	scrollVel float32
-	// scrollRate is the same speed for a key that keeps asking: the arrow keys
-	// set a rate rather than a place, so the column holds one speed while the key
-	// repeats instead of gliding once per repeat (see (*app).scrollKey).
-	scrollRate bool
-	// A planned glide: the place it started from, when, and how long it takes. One
-	// ask from a column standing still is a bell over these (see (*app).plan).
-	scrollFrom    float32
-	scrollStart   time.Time
-	scrollDur     time.Duration
-	scrollPlan    bool
+	// scrollChapter is the chapter the column was last read into: the panels are
+	// rebuilt when the reader crosses into another one.
 	scrollChapter int
-	// scrollGoal is the place the scrolls so far asked for, and scrollAt the time
-	// the column last moved toward it: zero while it stands at scrollGoal. The
-	// frames between the two cover the distance at one rate, whatever asked.
-	scrollGoal float32
-	scrollAt   time.Time
-	// flingV is the speed a lifted finger left the column with, in DIPs a
-	// second, and flingAt when the frames last took it: the flick's own motion,
-	// decaying over flingTau (see (*app).stepFling). Zero while none is running.
-	flingV  float32
-	flingAt time.Time
 	// frameBuilt tells the draw callback that this frame's build pass ran, and so
-	// that it already stepped the column and named the frame for the log. The
-	// frames of a glide and of a page turn build nothing: the draw callback steps
-	// and asks for the next one itself, which is the whole of what a moving frame
-	// costs once the view is out of the way.
+	// that it already named the frame for the log. The frames of a page turn
+	// build nothing: the draw callback asks for the next one itself, which is the
+	// whole of what a moving frame costs once the view is out of the way.
 	frameBuilt bool
 	// jumpLoc is a place to return to after a change of mode: switching between
 	// pages and scrolling keeps the reader where it was, and only the way the
@@ -372,6 +396,7 @@ type app struct {
 	libFilter   int
 	libSearch   bool
 	libQuery    string
+	libQuerySig *ui.Signal[string]
 	libSideOff  bool
 	sortByTitle bool
 	// libTab is the phone library's bottom bar: home, the shelf, the shops or the
@@ -396,7 +421,7 @@ type app struct {
 	goalsOpen  bool
 	goalCopied time.Time
 	// shelfScroll keeps each cover row's place while the reader scrolls it.
-	shelfScroll [2]ui.ScrollState
+	shelfScroll [2]*ui.ScrollState
 	// removeOpen shows the question asked before a book leaves the shelf, and
 	// removePath and removeTitle name the book it is about: the dialog must
 	// still know the book after the row it came from has gone.
@@ -702,11 +727,142 @@ const settingsDelay = 160 * time.Millisecond
 // frameScene names what the frame being built is doing, for the performance
 // log: a slow line says "while scrolling" half a year later, when the frame
 // number would mean nothing.
+func (a *app) invalidate() {
+	if a.win != nil {
+		a.win.Invalidate()
+	}
+	// A window at rest draws no frames: what asked for this one wants the frame
+	// that shows it (see view).
+	if a.loop != nil {
+		a.loop.Start()
+	}
+	// The page is one drawing of the app's own: what changed is on it, and a
+	// window invalidated repaints only what it is told to.
+	a.body.Repaint()
+	// What arrived — a cover, a book's shape, a shelf — is what the window
+	// shows: the bindings that show it read the state again.
+	a.changed()
+}
+
+// changed says the app's state moved: what the window shows of it follows
+// (see follow).
+func (a *app) changed() {
+	if a.state == nil {
+		return
+	}
+	a.dirty++
+	// The frame that shows it is asked for first: a write that cannot run where
+	// this is called — a worker, a handler off the window — is recovered below,
+	// and the ask must not be lost with it (see flushState).
+	if a.loop != nil {
+		a.loop.Start()
+	}
+	a.flushState()
+}
+
+// flushState tells the window that what it shows of the app moved. A signal's
+// effects run as it is written and what they make needs a window: a write made
+// where there is none — a worker, a test's call into a handler — is left for the
+// next frame, which flushes it inside the window's own pass (see frame).
+func (a *app) flushState() {
+	if a.state == nil || a.dirty == a.synced {
+		return
+	}
+	// A signal's effects run as it is written and what they make needs a window.
+	// Where there is none the write is recovered, and `synced` stays behind so
+	// the next frame writes it again inside the window (see frame).
+	defer func() { _ = recover() }()
+	dirty := a.dirty
+	// The layers a change opens or closes are made for it: a frame that merely
+	// reads the app again does not make them (see reread and overlayKey).
+	if a.look != nil {
+		a.look.Update(func(v uint64) uint64 { return v + 1 })
+	}
+	// What the write makes is the frame's build, wherever it is made: the
+	// monitor measures it here, and counts the frame as one that built (see
+	// perfhud).
+	built := a.built
+	if a.hud.on {
+		a.hud.beginBuild()
+	}
+	a.state.Update(func(v uint64) uint64 { return v + 1 })
+	a.synced = dirty
+	if a.hud.on {
+		if a.built != built {
+			a.hud.endBuild()
+			a.hud.built = true
+		} else {
+			a.hud.forgetBuild()
+		}
+	}
+}
+
+// holdFramesLimit is how long a press keeps the view as it is when its release
+// never arrives: long enough for any press a reader holds, short enough that a
+// lost release is not a frozen window. At the display's 60 frames a second it
+// is a little over a second.
+const holdFramesLimit = 72
+
+// watchPress hears the presses and releases of the element it is given, so the
+// view is not made again under a press. MyGo 1.0 makes what DynamicOn holds
+// anew when its key changes, and the press went to an element of what it held:
+// the release would find nothing to click. A layer — a dialog, a popover, a
+// sheet — is not inside the window's view, so each layer watches its own
+// presses (see view and the dialogs).
+func (a *app) watchPress(ev ui.InputEvent) {
+	// Input is what may need a frame: the loop a resting window stopped is
+	// asked for the ones that read the change.
+	if a.loop != nil {
+		a.loop.Start()
+	}
+	println("press ev", int(ev.Kind), "hold-before", a.hold)
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		a.hold, a.holdFrames = true, 0
+	default:
+		// A release, a key, text or a command: whatever was pressed is over.
+		a.hold = false
+	}
+}
+
+// holdsBody reports whether a press keeps the view as it is: the element the
+// release will click must stay mounted, as the one a drag moves does.
+func (a *app) holdsBody() bool {
+	if !a.hold {
+		return false
+	}
+	a.holdFrames++
+	if a.holdFrames > holdFramesLimit {
+		// The release never came: the window must not stay as it was for good.
+		a.hold = false
+		return false
+	}
+	return true
+}
+
+func (a *app) layoutTick() {
+	if a.win != nil {
+		a.win.Invalidate()
+	}
+	// A frame that runs reads the app again: what the tick asks for is that
+	// reading, which a frame at rest does not do on its own (see view).
+	a.changed()
+}
+
+func (a *app) libQuerySignal() *ui.Signal[string] {
+	if a.libQuerySig == nil {
+		a.libQuerySig = ui.NewSignal(a.libQuery)
+	} else if a.libQuerySig.Peek() != a.libQuery {
+		a.libQuerySig.Set(a.libQuery)
+	}
+	return a.libQuerySig
+}
+
 func (a *app) frameScene() string {
 	switch {
 	case a.turning != nil:
 		return "turning a page"
-	case a.gliding():
+	case a.scrolling():
 		return "scrolling"
 	case a.loading:
 		return "laying out"
@@ -720,28 +876,34 @@ func (a *app) frameScene() string {
 
 // settle starts the layout a settings change asked for, once the reader has
 // stopped moving whatever changed it.
-func (a *app) settle(c *ui.Context) {
+func (a *app) settle() {
+	c := ui.Current()
 	if a.optsAt.IsZero() {
 		return
 	}
 	if wait := time.Until(a.optsAt.Add(settingsDelay)); wait > 0 {
-		c.After(wait)
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
+		c.After(wait, func() { a.layoutTick() })
 		return
 	}
 	a.optsAt = time.Time{}
 	a.layW, a.layH = 0, 0
+	// The settings settled: the layout they ask for is the next frame's work,
+	// and the window is told so a resting one draws it (see ensureLayout).
+	a.changed()
 }
 
 // settleSheet asks for the frame that lays the whole book out again, once the
 // window has stopped being dragged. The chapters on screen are already laid out
 // at the new sheet (buildPreview), so the reader sees the reflow at once; this is
 // the rest of the book, off the UI thread.
-func (a *app) settleSheet(c *ui.Context) {
+func (a *app) settleSheet() {
+	c := ui.Current()
 	if a.sheetAt.IsZero() {
 		return
 	}
 	if wait := time.Until(a.sheetAt.Add(resizeDelay)); wait > 0 {
-		c.After(wait)
+		c.After(wait, func() { a.layoutTick() })
 	}
 }
 
@@ -827,13 +989,15 @@ func (a *app) notifyKind(text, kind string) {
 		return
 	}
 	a.notices = append(a.notices, toastNotice{text: text, kind: kind})
+	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 	a.services.Invalidate()
 }
 
 // drainNotices hands the queued messages to the window's toasts. It runs at the
 // top of a build, before the view: the toasts' viewport is built after it, so a
 // message queued by the last frame's click shows in this one.
-func (a *app) drainNotices(c *ui.Context) {
+func (a *app) drainNotices() {
+	c := ui.Current()
 	if len(a.notices) == 0 {
 		return
 	}
@@ -846,25 +1010,6 @@ func (a *app) drainNotices(c *ui.Context) {
 		}
 		c.AddToast(ui.Toast{Title: n.text, Type: n.kind, Timeout: timeout})
 	}
-}
-
-// setTileDraw changes where the scrolling column's tiles are rastered, for every
-// window: the app's setting, as the paper is. What is on screen was drawn the
-// other way, so it goes.
-func (a *app) setTileDraw(way string) {
-	if a.desk == nil || a.desk.tileDraw == way {
-		return
-	}
-	a.desk.tileDraw = way
-	for _, w := range a.desk.wins {
-		w.dropTiles()
-		if w.tileWork != nil {
-			w.tileWork.close()
-			w.tileWork = nil
-		}
-		w.services.Invalidate()
-	}
-	a.savePrefs()
 }
 
 // savePrefs writes the reading settings to the store.
@@ -883,9 +1028,6 @@ func (a *app) savePrefs() {
 		s.Prefs.Scroll = o.Scroll
 		s.Prefs.Turn = string(o.Turn)
 		s.Prefs.Theme = string(theme)
-		if a.desk != nil {
-			s.Prefs.TileDraw = a.desk.tileDraw
-		}
 	})
 	a.st.SaveSoon(0)
 }
@@ -1118,30 +1260,37 @@ func (a *app) ensureLayout(w, h float32) {
 			}
 			// Decoding belongs on the UI thread and happens once per build.
 			if rebuilt && a.paint != nil {
-				if a.tileImgs == nil {
-					a.tileImgs = make(map[render.ImageID][]byte)
+				if a.bookImgs == nil {
+					a.bookImgs = make(map[render.ImageID][]byte)
 				}
 				for id, data := range images {
 					a.paint.SetImage(id, data)
-					// The worker's painter draws the tiles, and is made when the
+					// The baker's painter draws the strips, and is made when the
 					// column first scrolls: one that is there already takes them
 					// now, and one made later takes them as it starts.
-					a.tileImgs[id] = data
-					if a.tileWork != nil {
-						a.tileWork.setImage(id, data)
+					a.bookImgs[id] = data
+					if a.stripWork != nil {
+						a.stripWork.setImage(id, data)
 					}
 				}
-				// The tiles drawn before the images came have none.
-				a.dropTiles()
+				// The strips baked before the images came have none.
+				a.dropStrips()
 			}
 			// The whole book is here: the chapters the preview laid out are part
 			// of it now, at the size every page is numbered for.
 			a.dropPreview()
 			a.doc, a.docAt = doc, docAt
 			a.layout = layout
-			a.dropTiles()
+			a.dropStrips()
 			a.layGen++
 			a.layScroll = opts.Scroll
+			if debugScroll {
+				println("layout published: scroll", a.layScroll, "sheet", int(a.layW), int(a.layH), "pages", layout.PageCount())
+			}
+			// The window is made once: a layout that changes what it shows — the
+			// mode it reads in, the pages it numbers, the place it resumes at —
+			// is a change it is told about (see readerKey).
+			a.changed()
 			if a.jumpAt {
 				a.jumpAt = false
 				if a.layScroll {
@@ -1194,9 +1343,8 @@ func (a *app) ensureLayout(w, h float32) {
 					}
 				}
 			}
-			// A new layout starts the column still: wherever the reader was is
-			// the place it stands at now.
-			a.scrollGoal, a.scrollAt = a.scrollY, time.Time{}
+			// A new layout starts the column where the reader was: the place it
+			// stands at now is the one it draws.
 			if a.pan != nil {
 				if rebuilt {
 					// The index walks the document the layout was just built
@@ -1219,7 +1367,6 @@ func (a *app) ensureLayout(w, h float32) {
 					a.pan.RecordPage(layout)
 				}
 			}
-			a.scrollAhead()
 			// Last, so the marks follow the new geometry and the new index: a
 			// rebuild has just cleared the hits.
 			a.refreshMarks()
@@ -1447,6 +1594,8 @@ func (a *app) openAsync(win *mygo.Window, path string, fonts *reader.Fonts, face
 		a.failed = false
 		a.book = b
 		a.cover = b.Cover
+		// The window is a book's from here: the screen it shows moved.
+		a.changed()
 		if a.pan != nil {
 			// The panels follow the book as it opens, before anything is drawn.
 			a.pan.Opened(b, path)
@@ -1465,7 +1614,7 @@ func (a *app) openAsync(win *mygo.Window, path string, fonts *reader.Fonts, face
 		if a.paint != nil {
 			a.paint.ClearImages()
 		}
-		a.dropTiles()
+		a.dropStrips()
 		a.doc = nil
 		a.docAt = 0
 		a.layout = nil
@@ -1490,7 +1639,6 @@ func (a *app) openAsync(win *mygo.Window, path string, fonts *reader.Fonts, face
 		a.nav.reset()
 		a.layScroll = false
 		a.scrollY, a.tileH, a.scrollChapter = 0, 0, -1
-		a.scrollGoal, a.scrollAt = 0, time.Time{}
 		// The place a pending mode switch meant to restore names a node of the
 		// book before this one; this book resumes from the store instead.
 		a.jumpAt = false
@@ -1517,7 +1665,7 @@ const appName = "Quire"
 // buttons go is the platform's own business — traffic lights at the left on
 // macOS, caption buttons at the right on Windows, whichever side the desktop
 // configures on Linux — and c.TitleBar() reports it.
-func windowOptions(view func(*ui.Context), stateKey string) mygo.WindowOptions {
+func windowOptions(view func(), stateKey string) mygo.WindowOptions {
 	o := mygo.WindowOptions{
 		Title:         appName,
 		Width:         787,
@@ -1764,7 +1912,7 @@ func main() {
 			d.theme = reader.ParseTheme(prefs.Theme)
 			d.themeSys = false
 		}
-		d.tileDraw = prefs.TileDraw
+
 	}
 	// The reading faces are named here, not read: a parsed system CJK face costs
 	// tens of megabytes, and the shelf alone is set in the window's own Inter.
@@ -1858,6 +2006,7 @@ func main() {
 			} else {
 				a.win.SetTitle(appName)
 			}
+			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 			a.win.Invalidate()
 		}
 	})

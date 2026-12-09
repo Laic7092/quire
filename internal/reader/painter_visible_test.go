@@ -3,6 +3,7 @@ package reader
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render/paint"
 )
@@ -18,8 +19,8 @@ var _ paint.Clipped = (*UIPainter)(nil)
 func TestVisibleIsTheClipInTheListsOwnCoordinates(t *testing.T) {
 	up := &UIPainter{}
 	var page, tile, whole paint.Rect
-	ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Render(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			up.P = p
 			// A page drawn at the box's own corner: the whole page shows.
 			up.dx, up.dy = 40, 25

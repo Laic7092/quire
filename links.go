@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -92,11 +93,11 @@ func (a *app) trackLinkHover(x, y float32) {
 
 // linkCursor is the cursor the sheet asks for: a hand over a link, as a browser
 // shows, and the arrow everywhere else on the page.
-func (a *app) linkCursor() ui.Cursor {
+func (a *app) linkCursor() s.CursorShape {
 	if a.hoverLink {
-		return ui.CursorPointer
+		return s.CursorPointer
 	}
-	return ui.CursorDefault
+	return s.CursorDefault
 }
 
 // openLink follows a link the reader clicked: an in-book target moves the

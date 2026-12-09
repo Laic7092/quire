@@ -5,10 +5,10 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/laix/quire/internal/appstate"
-	"github.com/laix/quire/locales"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
+	"github.com/laix/quire/internal/appstate"
+	"github.com/laix/quire/locales"
 )
 
 // passageLocations is two places on the page being read, down the first lines:
@@ -36,9 +36,9 @@ func selectPassage(t *testing.T, a *app, tt *ui.Tester) {
 	if !ok {
 		t.Fatalf("the page box is not labelled: %q", tt.Texts())
 	}
-	tt.Press(box.X+90, box.Y+80)
-	tt.Move(box.X+180, box.Y+96)
-	tt.Release(box.X+180, box.Y+96)
+	tt.Press(ui.Point{X: box.X + 90, Y: box.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: box.X + 180, Y: box.Y + 96})
+	tt.Release(ui.Point{X: box.X + 180, Y: box.Y + 96})
 	tt.Frame()
 	if strings.TrimSpace(a.selectedText()) == "" {
 		t.Fatal("the drag selected nothing")
@@ -55,7 +55,7 @@ func TestSelectionBecomesANote(t *testing.T) {
 	want := a.selectedText()
 
 	box, _ := tt.Find(locales.PageLabel())
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	tt.Frame()
 	if menu := strings.Join(tt.Menu(), "|"); !strings.Contains(menu, locales.AddNote()) {
 		t.Fatalf("the page menu has no add-note item: %q", menu)
@@ -127,7 +127,7 @@ func TestAddNoteNeedsASelection(t *testing.T) {
 	if !ok {
 		t.Fatalf("the page box is not labelled: %q", tt.Texts())
 	}
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(locales.AddNote()); err == nil {
 		t.Error("the menu added a note with nothing selected")

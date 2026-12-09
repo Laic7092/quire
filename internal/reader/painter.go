@@ -5,6 +5,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/go-text/typesetting/font"
 	ot "github.com/go-text/typesetting/font/opentype"
@@ -37,16 +38,9 @@ type UIPainter struct {
 	// sizes (see texttone.go), shared with the worker's painter: a correction is
 	// part of a glyph's key, so two painters correcting one ink apart would
 	// rasterize the same glyph twice.
-	tones *toneCache
-	// covers is the rasterized glyphs this painter and the worker's share: a
-	// glyph one of them rasterized is a copy for the other (see glyphcover.go).
-	covers *GlyphCovers
-	// warming says this painter replays a display list for its glyphs alone,
-	// rasterizing them for the frame that will draw them (see WarmTile): it has
-	// no surface, and nothing it is handed reaches one.
-	warming bool
-	stats   GlyphStats
-	dx, dy  float32
+	tones  *toneCache
+	stats  GlyphStats
+	dx, dy float32
 	// fade multiplies the alpha of everything drawn, so a host can dissolve one
 	// page over another. It is 1 unless SetFade says otherwise.
 	fade float32
@@ -300,7 +294,7 @@ func (u *UIPainter) DrawCover(p *ui.Painter, id paint.ImageID, box ui.Rect, pad 
 	if u.fade >= 1 {
 		p.Image(bitmap, r, ui.FillBox)
 	} else {
-		p.ImageRegion(bitmap, ui.Rect{}, r, ui.ImageOptions{Tint: ui.RGBA(0xff, 0xff, 0xff, u.fade)})
+		p.ImageRegion(bitmap, ui.Rect{}, r, ui.ImageOptions{Tint: style.RGBA(0xff, 0xff, 0xff, u.fade)})
 	}
 	return true
 }
@@ -350,6 +344,49 @@ func (u *UIPainter) DrawTile(p *ui.Painter, tile *render.Tile, box ui.Rect, view
 // idea of it. clip is in DIPs, the canvas's coordinates are zoom times that.
 func (u *UIPainter) DrawTileZoom(p *ui.Painter, tile *render.Tile, box, view ui.Rect, zoom float32) {
 	u.drawTileZoom(p, tile, box, view, zoom)
+}
+
+// DrawBandZoom draws the part of a scrolling column between content rows from
+// and to into a painter of its own: the offscreen surface of a strip (see
+// stripworker.go in the reader of books), whose pixels are device pixels, at
+// zoom of them a DIP. Nothing of it is left for the frame it will be shown in.
+//
+// The band is painted the way a scrolling frame paints its viewport, bottom
+// tile first, so a line that overhangs a tile's bottom edge lands on the
+// paper of the tile below it rather than under it. The band's own paper goes
+// down first: the strips hold the column's width, and the last one holds the
+// page's colour past the last line.
+func (u *UIPainter) DrawBandZoom(p *ui.Painter, l *render.Layout, from, to float32, view ui.Rect, zoom float32) {
+	if u == nil || p == nil || l == nil || !(zoom > 0) || view.W <= 0 || view.H <= 0 || to <= from {
+		return
+	}
+	first := l.Tile(0)
+	if first == nil {
+		return
+	}
+	tileH := first.Height()
+	if !(tileH > 0) {
+		return
+	}
+	prevZoom, prevDPR, prevCull := u.zoom, u.dpr, u.noCull
+	prevX, prevY := u.dx, u.dy
+	defer func() {
+		u.zoom, u.dpr, u.noCull = prevZoom, prevDPR, prevCull
+		u.dx, u.dy = prevX, prevY
+	}()
+	u.P = p
+	u.dx, u.dy = 0, 0
+	p.Fill(ui.Rect{W: view.W * zoom, H: view.H * zoom}, uiColor(u.faded(u.palette.Paper)), 0)
+	lo := max(int(from/tileH)-1, 0)
+	hi := min(int(to/tileH), l.TileCount()-1)
+	for i := hi; i >= lo; i-- {
+		tile := l.Tile(i)
+		if tile == nil {
+			continue
+		}
+		box := ui.Rect{X: 0, Y: tile.Top() - from, W: view.W, H: tile.Height()}
+		u.drawTileZoom(p, tile, box, view, zoom)
+	}
 }
 
 func (u *UIPainter) drawTileZoom(p *ui.Painter, tile *render.Tile, box, view ui.Rect, zoom float32) {
@@ -408,14 +445,14 @@ var textGrid = os.Getenv("LAYX_TEXT_GRID") != "0"
 // seam every two or three lines, where the edges of the type change together,
 // and a reader calls that a line they cannot see. Snapping the baseline holds
 // one phase down the whole column, the way snapping the column holds one phase
-// through the whole glide (see drawScroll).
+// through the whole scroll (see drawScroll).
 //
 // It is honest about what it costs: the line moves by up to half a device
 // pixel, and the leading between two lines varies by one. Both are under what a
 // typesetter grid-fits away already, and neither is visible in a still page; the
 // seam is.
 func (u *UIPainter) baseline(y float32) float32 {
-	if !textGrid || (u.P == nil && !u.warming) {
+	if !textGrid {
 		return y
 	}
 	return gridBaseline(u.dy, y, u.scale())
@@ -425,7 +462,7 @@ func (u *UIPainter) baseline(y float32) float32 {
 // nearest whole device pixel of a screen at dpr. It works on where the line
 // lands and not on where it sits in the content — the column's own offset is a
 // whole device pixel already (drawScroll), so a baseline snapped this way
-// travels with the column pixel for pixel, and two frames of a glide stay one
+// travels with the column pixel for pixel, and two frames of a scroll stay one
 // picture moved.
 func gridBaseline(dy, y, dpr float32) float32 {
 	if !(dpr > 0) {
@@ -509,7 +546,7 @@ func (u *UIPainter) StrokeRect(r paint.Rect, c paint.Color, width float32) {
 	if u.P == nil || c.Transparent() || r.Empty() || width <= 0 || u.fade <= 0 {
 		return
 	}
-	u.P.Stroke(u.rect(r), uiColor(u.faded(c)), 0, width)
+	u.P.Border(u.rect(r), uiColor(u.faded(c)), width, 0)
 }
 
 func (u *UIPainter) FillRoundRect(r paint.Rect, radius float32, c paint.Color) {
@@ -531,7 +568,7 @@ func (u *UIPainter) DrawImage(id paint.ImageID, dst paint.Rect, _ paint.ImageOpt
 	}
 	opts := ui.ImageOptions{}
 	if u.fade < 1 {
-		opts.Tint = ui.RGBA(0xff, 0xff, 0xff, u.fade)
+		opts.Tint = style.RGBA(0xff, 0xff, 0xff, u.fade)
 	}
 	u.P.ImageRegion(bitmap, ui.Rect{}, u.rect(dst), opts)
 }
@@ -614,7 +651,7 @@ func (u *UIPainter) DrawGlyphs(run paint.GlyphRun) {
 	if any {
 		z := u.z()
 		if z != 1 {
-			u.P.Transform(ui.Scaling(z, z), 0, 0, func() {
+			u.P.Transform(ui.Scaling(z, z).Around(0, 0), func() {
 				u.P.FillPath(&path, uiColor(u.faded(run.Color)))
 				if run.EmulateBold && !fakeBoldOff {
 					u.P.StrokePath(&path, max(0.35, run.Size*0.028), uiColor(u.faded(run.Color)))
@@ -693,18 +730,16 @@ func (u *UIPainter) tonesOf() *toneCache {
 	return u.tones
 }
 
-// ShareGlyphCaches makes this painter draw from another's faces, ink
-// corrections and rasterized glyphs. The worker's painter shares the frame's,
-// so a glyph the frame is about to draw is already rasterized when the worker
-// walked that part of the column first, and a glyph the two of them need is
-// parsed and corrected once.
+// ShareGlyphCaches makes this painter draw from another's faces and ink
+// corrections. The baker's painter shares the frame's, so a face the two of them
+// need is parsed once and a weight is corrected once, whether the strip or the
+// frame draws it.
 func (u *UIPainter) ShareGlyphCaches(with *UIPainter) {
 	if u == nil || with == nil || u == with {
 		return
 	}
 	u.faces = with.facesOf()
 	u.tones = with.tonesOf()
-	u.covers = with.coversOf()
 }
 
 func (gf *glyphFace) outline(gid uint32) *glyphOutline {
@@ -725,9 +760,9 @@ func (u *UIPainter) rect(r paint.Rect) ui.Rect {
 	return ui.Rect{X: (u.dx + r.X) * z, Y: (u.dy + r.Y) * z, W: r.Width * z, H: r.Height * z}
 }
 
-func uiColor(c paint.Color) ui.Color {
+func uiColor(c paint.Color) style.Color {
 	if c.A == 0xff {
-		return ui.RGB(c.R, c.G, c.B)
+		return style.RGB(c.R, c.G, c.B)
 	}
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }

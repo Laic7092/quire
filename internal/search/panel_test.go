@@ -4,9 +4,10 @@ import (
 	"strconv"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/laix/quire/locales"
 	"github.com/laic7092/layx/render"
+	"github.com/laix/quire/locales"
 )
 
 func testPanel() *Panel {
@@ -28,7 +29,7 @@ func TestPanelShowsHitsAndJumps(t *testing.T) {
 	var jumped render.Location
 	p.OnJump = func(loc render.Location) { jumped = loc }
 
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 520)
+	tt := ui.NewTester(func() { p.View() }, 420, 520)
 	tt.Frame()
 
 	if !tt.HasText(locales.SearchResults(3)) {
@@ -54,7 +55,7 @@ func TestPanelShowsHitsAndJumps(t *testing.T) {
 
 func TestPanelEmptyState(t *testing.T) {
 	p := &Panel{Query: "nothing", Status: locales.SearchNotFoundShort()}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 320)
+	tt := ui.NewTester(func() { p.View() }, 420, 320)
 	tt.Frame()
 	if !tt.HasText(locales.SearchNotFoundShort()) || !tt.HasText(locales.SearchNoHitsHint()) {
 		t.Errorf("empty status is not shown; texts = %q", tt.Texts())
@@ -67,7 +68,7 @@ func TestPanelSearchCallback(t *testing.T) {
 	searched := ""
 	p.OnSearch = func(q string) { searched = q }
 
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 520)
+	tt := ui.NewTester(func() { p.View() }, 420, 520)
 	tt.Frame()
 	if err := tt.Click(locales.SearchFieldLabel()); err != nil {
 		t.Fatal(err)
@@ -98,10 +99,10 @@ func longPanel(n int) *Panel {
 // previous query's rows means nothing in the new ones.
 func TestPanelNewQueryStartsAtTop(t *testing.T) {
 	p := longPanel(80)
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 320)
+	tt := ui.NewTester(func() { p.View() }, 420, 320)
 	tt.Frame()
 
-	p.list.ScrollTo(40, ui.Start)
+	p.list.ScrollTo(40, s.Start)
 	tt.Frame()
 	if first, _ := p.list.Visible(); first < 20 {
 		t.Fatalf("the list did not scroll: first visible row = %d", first)
@@ -118,7 +119,7 @@ func TestPanelNewQueryStartsAtTop(t *testing.T) {
 // are different rows even at the same place in the list.
 func TestPanelRowsAreKeyedByHit(t *testing.T) {
 	p := testPanel()
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 520)
+	tt := ui.NewTester(func() { p.View() }, 420, 520)
 	tt.Frame()
 	first, second := p.list.Key(0), p.list.Key(1)
 	if first == second {
@@ -133,7 +134,7 @@ func TestPanelRowsAreKeyedByHit(t *testing.T) {
 // a line above it as well.
 func TestPanelNoHitsStatusIsShownOnce(t *testing.T) {
 	p := &Panel{Query: "nothing", Status: locales.SearchNotFound("nothing"), Selected: -1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 320)
+	tt := ui.NewTester(func() { p.View() }, 420, 320)
 	tt.Frame()
 	count := 0
 	for _, text := range tt.Texts() {
@@ -151,7 +152,7 @@ func TestPanelNoHitsStatusIsShownOnce(t *testing.T) {
 	// A running search keeps its line, and the hits stay listed below it.
 	p = longPanel(3)
 	p.Status = locales.SearchSearching()
-	tt = ui.NewTester(func(c *ui.Context) { p.View(c) }, 420, 320)
+	tt = ui.NewTester(func() { p.View() }, 420, 320)
 	tt.Frame()
 	if !tt.HasText(locales.SearchSearching()) || !tt.HasText("snippet 0") {
 		t.Errorf("a running search lost its status or its hits: %v", tt.Texts())

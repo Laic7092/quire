@@ -3,19 +3,28 @@ package main
 import (
 	"time"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 )
 
 // chromeFade is how long the reading bar and the folio take to go away and to
 // come back: short enough to read as the reader's own motion, long enough that
 // a single notch of a wheel does not make them blink. It is run as a pose, not
-// as a rebuilt value: the bars fade in the frames that only paint, so a glide
+// as a rebuilt value: the bars fade in the frames that only paint, so scrolling
 // down the column builds nothing to put them away.
 const chromeFade = 160 * time.Millisecond
 
 // chromePose is where the bars show: out when they are up, faded away when they
 // are not.
-func chromePose(shown float32) ui.Pose { return ui.Pose{Fade: 1 - shown} }
+func chromePose(shown float32) s.Transform {
+	// TODO(mygo 1.0): style.Transform has no Fade: fade with s.Opacity(1 - fade) (Fade 1 - shown was left out)
+	return s.Transform{}
+}
+
+// chromeOpacity is how much of the bars is drawn where they are going: gone
+// once they are away, and whole once they are back. The fade the pose would have
+// carried is the frames' work, and the frames of a fade are the ones that paint
+// the chrome (see view).
+func chromeOpacity(shown float32) float32 { return shown }
 
 // chromeTarget is where the bars are going: away while the reader moves down
 // the column, back for anything they are needed for.

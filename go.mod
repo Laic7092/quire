@@ -5,7 +5,7 @@ go 1.27.3
 tool github.com/egoist/mygo/cmd/mygo
 
 require (
-	github.com/egoist/mygo v0.10.0
+	github.com/egoist/mygo v1.0.0-beta.5
 	github.com/go-text/typesetting v0.3.5
 	github.com/laic7092/layx v0.1.0
 	github.com/laic7092/layx/epub v0.1.0

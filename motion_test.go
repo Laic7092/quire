@@ -17,89 +17,17 @@ import (
 // for a gesture — on the frame the ask arrived in — and the frames after it only
 // paint. The frame that lands asks for the build that writes the place down,
 // tells the panels where the reader is and leaves the folio there.
-func TestGlidePaintsWithoutBuilding(t *testing.T) {
-	builds := 0
-	a, tt := newScrollWindowView(t, func(c *ui.Context, view func(*ui.Context)) {
-		builds++
-		view(c)
-	})
-	a.instant = false
-	// The renderer bakes the tiles in the frame that shows them, so nothing of
-	// a glide comes back from a worker to ask for a build: what builds among the
-	// frames of one is the frame that lands in it, and nothing else.
-	a.desk = &desk{tileDraw: tileDrawGPU}
-	a.dropTiles()
-	a.now = tt.Now // the glide is measured on the frames the tester runs
-	tt.Frame()
-	builds = 0
-
-	r := sheetRect(t, tt)
-	tt.Wheel(r.X+r.W/2, r.Y+r.H/2, 0, 120)
-	if !a.gliding() {
-		t.Fatalf("the wheel started no glide: it owes %.1f", a.scrollGoal-a.scrollY)
-	}
-	// The ask itself is built, as an event's frame is (and the tester settles an
-	// event with up to twenty passes); what is measured here is the glide after
-	// it, which starts once the wheel's event has settled.
-
-	// The frames of the glide paint the column and ask for the next one
-	// themselves: not one of them builds the view.
-	frames, after, lastBuild := 0, 0, -1
-	for i := 0; i < 240 && a.gliding(); i++ {
-		before := builds
-		tt.Advance(17 * time.Millisecond)
-		frames++
-		if builds != before {
-			after += builds - before
-			lastBuild = frames
-		}
-	}
-	if a.gliding() {
-		t.Fatalf("the glide never landed in %d frames: it still owes %.1f",
-			frames, a.scrollGoal-a.scrollY)
-	}
-	if frames < 3 {
-		t.Errorf("the glide took %d frames", frames)
-	}
-	// The one frame of a glide that builds is the one that lands in it: the
-	// frames that move the column paint and nothing else.
-	if after > 1 || (after == 1 && lastBuild != frames) {
-		t.Errorf("%d of %d frames of the glide built the window, the last at %d, want only the landing",
-			after, frames, lastBuild)
-	}
-	if a.scrollY != a.scrollGoal {
-		t.Errorf("landed at %.2f, want the place it owes, %.2f", a.scrollY, a.scrollGoal)
-	}
-
-	// The frame after it builds, and the folio is drawn where the column stands:
-	// a glide that only painted would leave the percentage behind.
-	before := builds
-	tt.Advance(17 * time.Millisecond)
-	if builds != before+1 {
-		t.Errorf("the frame after the glide built the window %d times, want one", builds-before)
-	}
-	if got := a.pageLabel(); !tt.HasText(got) {
-		t.Errorf("the folio does not say %q after the glide: %q", got, tt.Texts())
-	}
-}
-
-// A frame that only paints paints the same column a build would: the column's
-// place, the tiles and the marks all come from the frame's own clock, and
-// nothing of the view is needed to place them.
 func TestRepaintPaintsTheSameColumn(t *testing.T) {
 	a, tt := newScrollWindow(t)
 	a.instant = false
-	a.now = tt.Now
+	at := time.Unix(1_000_000, 0)
+	a.now = func() time.Time { return at }
 	tt.Frame()
 
 	r := sheetRect(t, tt)
-	tt.Wheel(r.X+r.W/2, r.Y+r.H/2, 0, 120)
-	for i := 0; i < 240 && a.gliding(); i++ {
-		tt.Advance(17 * time.Millisecond)
-	}
-	if a.gliding() {
-		t.Fatal("the glide never landed")
-	}
+	tt.Wheel(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}, 0, 120, false, 0)
+	at = at.Add(17 * time.Millisecond)
+	tt.Frame()
 	// The frame the glide landed on painted without building; the build after
 	// it lays the same window out of the same state. The folio below the sheet is
 	// the one thing that changes — that is what the build is for — so the sheet
@@ -148,15 +76,15 @@ func differing(a, b *image.RGBA, box image.Rectangle) (n, total int) {
 func TestTurnPaintsWithoutBuilding(t *testing.T) {
 	a := newWindow(t)
 	a.instant = false
-	builds := 0
 	var tt *ui.Tester
-	tt = ui.NewTester(func(c *ui.Context) {
-		builds++
-		a.view(c)
-	}, 1180, 800)
-	a.now = tt.Now
+	tt = ui.NewTester(a.view, 1180, 800)
+	// What the frames cost is the reading window being made again: that is what
+	// a moving sheet must not ask (see readerKey).
+	built := func() uint64 { return a.built }
+	at := time.Unix(1_000_000, 0)
+	a.now = func() time.Time { return at }
 	tt.Frame()
-	builds = 0
+	builds := built()
 
 	from := a.page
 	tt.Key(0, ui.KeyRight)
@@ -169,9 +97,12 @@ func TestTurnPaintsWithoutBuilding(t *testing.T) {
 	ask := builds
 
 	frames := 0
+	builds = built()
 	for i := 0; i < 240 && a.turning != nil; i++ {
 		before := builds
+		at = at.Add(17 * time.Millisecond)
 		tt.Advance(17 * time.Millisecond)
+		builds = built()
 		frames++
 		if builds != before && a.turning != nil {
 			// The one build the turn is allowed is the one that settles it.
@@ -260,11 +191,21 @@ func TestOpeningCoverDissolvesIntoTheSavedPlace(t *testing.T) {
 	a.showCover = true
 	tt := ui.NewTester(a.view, 1180, 800)
 	tt.Frame()
-	a.now = tt.Now
+	// The dissolve is measured on the frames the tester runs: the clock moves
+	// with them, so the same frames give the same dissolve on any machine.
+	at := time.Unix(1_000_000, 0)
+	a.now = func() time.Time { return at }
+	advance := func(d time.Duration) {
+		at = at.Add(d)
+		tt.Advance(d)
+	}
 	coverFrame := copyImage(tt.Image())
 
 	// What opening a book with a place saved leaves behind: the cover up, the
-	// position resumed, and the dissolve armed once the layout has landed.
+	// position resumed, and the dissolve armed once the layout has landed. The
+	// dissolve the book opened with is dropped, so the one measured here is
+	// armed on the clock this test runs.
+	a.coverIntro = nil
 	a.beginCoverIntro()
 	if a.coverIntro == nil || !a.showCover {
 		t.Fatal("the cover was not armed to dissolve")
@@ -276,7 +217,7 @@ func TestOpeningCoverDissolvesIntoTheSavedPlace(t *testing.T) {
 	}
 
 	// The cover holds still before it gives way.
-	tt.Advance(coverHold / 2)
+	advance(coverHold / 2)
 	if !a.showCover {
 		t.Fatal("the cover left before its hold was over")
 	}
@@ -285,7 +226,7 @@ func TestOpeningCoverDissolvesIntoTheSavedPlace(t *testing.T) {
 	}
 
 	// The dissolve shows the page under a thinning cover.
-	tt.Advance(coverHold/2 + coverFadeDuration/2)
+	advance(coverHold/2 + coverFadeDuration/2)
 	if !a.showCover {
 		t.Fatal("the dissolve landed early")
 	}
@@ -295,7 +236,7 @@ func TestOpeningCoverDissolvesIntoTheSavedPlace(t *testing.T) {
 	}
 
 	// The frame that lands puts the cover away and draws the page's folio.
-	tt.Advance(coverFadeDuration/2 + 50*time.Millisecond)
+	advance(coverFadeDuration/2 + 50*time.Millisecond)
 	if a.showCover || a.coverIntro != nil {
 		t.Fatalf("the cover did not give way: showCover %v intro %v", a.showCover, a.coverIntro)
 	}

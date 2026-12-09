@@ -26,10 +26,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/laic7092/layx/render"
 	"github.com/laix/quire/internal/book"
 	"github.com/laix/quire/internal/reader"
-	"github.com/laic7092/layx/render"
 )
 
 func main() {
@@ -127,7 +128,7 @@ type probe struct {
 
 // frame is the window's view: it scrolls, draws the tiles of the column, and
 // reports once it has measured enough.
-func (p *probe) frame(c *ui.Context) {
+func (p *probe) frame() {
 	now := time.Now()
 	cpu := readCPU()
 	if p.n > 0 {
@@ -144,7 +145,7 @@ func (p *probe) frame(c *ui.Context) {
 		p.scrollY = 2 * p.view.H // stay inside the book
 	}
 
-	ui.Box(c).Fill().Draw(func(pt *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) {
 		p.paints++
 		p.accelerat, p.scale = pt.Accelerated(), pt.Scale()
 		start := time.Now()
@@ -161,13 +162,14 @@ func (p *probe) frame(c *ui.Context) {
 			}
 		})
 		// As the reader's draw callback does: what the atlas rasterized this
-		// frame is uploaded before the frame is drawn.
+		// frame is uploaded before the frame is drawn, and the next frame is
+		// asked for, since the probe moves every frame.
 		p.paint.FlushGlyphs()
+		pt.RepaintNext()
 		if p.n > p.warmup {
 			p.collect += time.Since(start)
 		}
 	})
-	c.AnimationFrame()
 	if p.n >= p.warmup+p.frames {
 		p.report()
 		pprof.StopCPUProfile()

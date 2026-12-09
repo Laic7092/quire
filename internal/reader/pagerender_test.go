@@ -10,6 +10,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -256,8 +257,8 @@ func TestPageRendererPrintsTheSameWeightAsTheScreen(t *testing.T) {
 	headless := inkOver(img, paper)
 
 	up := NewUIPainter(nil, nil)
-	shot := ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	shot := ui.Render(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			up.DrawPage(p, page, r)
 			up.FlushGlyphs()
 		})

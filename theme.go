@@ -4,6 +4,7 @@ import (
 	"runtime"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render/paint"
 	"github.com/laix/quire/internal/reader"
@@ -27,7 +28,7 @@ func paperOf(p reader.Palette) pagePaper {
 type skinKey struct {
 	paper  reader.Theme
 	dark   bool
-	accent ui.Color
+	accent s.Color
 	font   float32
 	// library tells that the window had no book open when the skin was built:
 	// the library's own palette is not the paper's, so switching between the
@@ -56,7 +57,8 @@ func (a *app) paperTheme(dark bool) reader.Theme {
 // The window's own controls — the system's caption buttons over the bar, GTK's
 // title buttons — follow the same appearance, which MyGo is told once per
 // change: see syncWindowAppearance.
-func (a *app) applyTheme(c *ui.Context) *ui.Theme {
+func (a *app) applyTheme() *ui.Theme {
+	c := ui.Current()
 	base := *c.Theme()
 	// A window is either the library or a book. The library is chrome and keeps
 	// the system's own appearance; a book window is the page, even before its
@@ -260,6 +262,6 @@ func (a *app) palette() reader.Palette {
 
 // paperColor is the colour of the page itself: the sheet the book is printed
 // on, from this window's captured palette.
-func (a *app) paperColor() ui.Color {
+func (a *app) paperColor() s.Color {
 	return reader.UIColor(a.palette().Paper)
 }

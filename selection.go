@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -25,30 +26,65 @@ import (
 //
 // It runs on the UI thread, between frames, so it recomputes the selection's
 // rectangles here and the draw callback only fills what it is given.
-func (a *app) handlePageInput(ev ui.InputEvent) bool {
+type pageInputKind uint8
+
+const (
+	pageScroll pageInputKind = iota + 1
+	pagePointerDown
+	pagePointerMove
+	pagePointerUp
+)
+
+// pageInput is the page's own input event, as the reader's gesture code wants
+// it: the MyGo 1.0 pointer and scroll events are turned into it by
+// handlePagePointer and handlePageScroll.
+type pageInput struct {
+	kind    pageInputKind
+	x, y    float32
+	button  int
+	dy      float32
+	precise bool
+}
+
+func (a *app) handlePagePointer(ev ui.PointerEvent) {
+	kind := pagePointerMove
 	switch ev.Kind {
-	case ui.InputScroll:
+	case ui.PointerPress:
+		kind = pagePointerDown
+	case ui.PointerRelease, ui.PointerCancel:
+		kind = pagePointerUp
+	}
+	a.handlePageInput(pageInput{kind: kind, x: ev.X, y: ev.Y, button: ev.Button})
+}
+
+func (a *app) handlePageScroll(ev ui.ScrollEvent) bool {
+	return a.handlePageInput(pageInput{kind: pageScroll, x: ev.X, y: ev.Y, dy: ev.DY, precise: ev.Precise})
+}
+
+func (a *app) handlePageInput(ev pageInput) bool {
+	switch ev.kind {
+	case pageScroll:
 		// A scrolling column takes the wheel and the touchpad itself; a paged
 		// book leaves the event to whatever is around it.
 		if !a.scrolling() || a.layout == nil {
 			return false
 		}
-		perf.scrolled(ev.DY, ev.Precise)
+		perf.scrolled(ev.dy, ev.precise)
 		// A delta a device reports as it happens is the movement itself: it lands
 		// in the frame it arrives in. A notch is a distance asked for, which the
-		// column glides to — and standing still, one ask looks the same whether it
-		// came from a wheel, a key or a screenful.
-		if ev.Precise {
-			a.scrollByNow(ev.DY)
+		// column moves by — one ask looks the same whether it came from a wheel,
+		// a key or a screenful.
+		if ev.precise {
+			a.scrollBy(ev.dy)
 		} else {
 			// A notch comes in the platform's lines, which the toolkit has
 			// already turned into DIPs: the count is kept and the size is the
 			// book's (see wheelDistance).
-			a.scrollBy(a.wheelDistance(ev.DY))
+			a.scrollBy(a.wheelDistance(ev.dy))
 		}
 		return true
-	case ui.InputPointerDown:
-		if ev.Button != 0 {
+	case pagePointerDown:
+		if ev.button != 0 {
 			return false
 		}
 		if a.showCover {
@@ -61,8 +97,7 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 		if a.layout == nil {
 			return false
 		}
-		a.stopScroll()
-		loc, ok := a.pageLocation(ev.X, ev.Y)
+		loc, ok := a.pageLocation(ev.x, ev.y)
 		if !ok {
 			return false
 		}
@@ -71,18 +106,19 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 		a.sel.Start(loc)
 		a.selQuads = a.sel.Quads(a.showing())
 		a.selCopied = 0
-		a.pressX, a.pressY = ev.X, ev.Y
+		a.pressX, a.pressY = ev.x, ev.y
+		a.focusPage = true
 		a.pressAt = a.clock()
 		a.selMoved = false
 		a.selHold = false
 		a.selDragging = true
 		a.hapticPlayed = false
-		a.selMenu = false
+		a.setOpen(&a.selMenu, false)
 		a.swipePage = false
 		a.dragScroll = false
 		a.pressDead = false
 		return true
-	case ui.InputPointerMove:
+	case pagePointerMove:
 		// A finger dragging the scrolling column owns the move from the first
 		// DIP past the slop; a page swipe owns it until the finger lifts.
 		if a.dragScroll {
@@ -101,13 +137,13 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 		// A move with no press on the sheet is the pointer passing over the
 		// text, which is when a link under it shows the hand cursor.
 		if !a.selDragging {
-			a.trackLinkHover(ev.X, ev.Y)
+			a.trackLinkHover(ev.x, ev.y)
 			return false
 		}
 		if a.layout == nil {
 			return false
 		}
-		dx, dy := ev.X-a.pressX, ev.Y-a.pressY
+		dx, dy := ev.x-a.pressX, ev.y-a.pressY
 		past := dx > clickSlop || dx < -clickSlop || dy > clickSlop || dy < -clickSlop
 		if a.phone && !a.selHold {
 			if !past {
@@ -148,7 +184,7 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 			a.longPressHaptic()
 			a.selMoved = true
 		}
-		loc, ok := a.pageLocation(ev.X, ev.Y)
+		loc, ok := a.pageLocation(ev.x, ev.y)
 		if !ok || loc == a.sel.Focus() {
 			return true
 		}
@@ -156,7 +192,7 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 		a.selQuads = a.sel.Quads(a.showing())
 		a.selCopied = 0
 		return true
-	case ui.InputPointerUp:
+	case pagePointerUp:
 		if a.dragScroll {
 			a.endScrollDrag()
 			return true
@@ -165,7 +201,7 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 			a.swipePage = false
 			a.selDragging = false
 			delta := 1
-			if ev.X > a.pressX {
+			if ev.x > a.pressX {
 				delta = -1
 			}
 			a.turn(delta)
@@ -225,8 +261,8 @@ func (a *app) handlePageInput(ev ui.InputEvent) bool {
 			// at the finger that finished it. Nothing opens it before that —
 			// a long press on the page selects, it does not pop a menu over
 			// an empty page.
-			a.pressX, a.pressY = ev.X, ev.Y
-			a.selMenu = true
+			a.pressX, a.pressY = ev.x, ev.y
+			a.setOpen(&a.selMenu, true)
 		}
 		return true
 	}
@@ -277,41 +313,20 @@ func (a *app) startScrollDrag() {
 	a.dragY = a.pressY
 	a.dragAt = a.clock()
 	a.dragV = 0
-	a.stopScroll()
 }
 
 // dragScrollTo moves the column with the finger: content follows it, so a finger
 // going down takes the page back up the flow.
-func (a *app) dragScrollTo(ev ui.InputEvent) {
-	now := a.clock()
-	// A speed read over a gap shorter than flingSample is mostly the noise of
-	// when two events happened to arrive, and a spike there throws the column
-	// much further than the hand ever moved. The gap is measured from the last
-	// sample that counted, and the position is still the newest one.
-	if dt := now.Sub(a.dragAt); dt >= flingSample {
-		a.dragV = 0.7*a.dragV + 0.3*float32(-(ev.Y-a.dragY)/float32(dt.Seconds()))
-		a.dragAt = now
-	}
-	a.dragY = ev.Y
-	a.scrollNow(a.dragFrom - (ev.Y - a.pressY))
+func (a *app) dragScrollTo(ev pageInput) {
+	a.dragY = ev.y
+	a.scrollNow(a.dragFrom - (ev.y - a.pressY))
 }
 
-// endScrollDrag carries the column on with the speed the finger lifted with: a
-// flick, whose motion the frames spend as it decays (see startFling).
+// endScrollDrag ends a drag with the column where the finger left it: a lift is
+// not a throw, and the column does not travel on after the hand.
 func (a *app) endScrollDrag() {
 	a.dragScroll = false
 	a.selDragging = false
-	if a.clock().Sub(a.dragAt) > flingIdle {
-		// The finger rested before it let go: it stopped, and a stop is no flick.
-		a.dragV = 0
-	}
-	// Only a flick that went the way the drag went carries the column on. A hand
-	// that scrolled up and back is leaving the column where it put it, and the
-	// last stroke's speed, pointing the other way, is not a throw: carrying it
-	// on would make the page spring back a section after the finger lifted.
-	if net := a.scrollY - a.dragFrom; net*a.dragV > 0 {
-		a.startFling(a.dragV)
-	}
 	a.dragV = 0
 }
 
@@ -410,13 +425,14 @@ func (a *app) clearSelection() {
 	a.selDragging = false
 	a.selMoved = false
 	a.selCopied = 0
-	a.selMenu = false
+	a.setOpen(&a.selMenu, false)
 	a.pressDead = false
 }
 
 // copySelection puts the selected text on the clipboard, read from the document
 // the layout was built from. It reports whether there was anything to copy.
-func (a *app) copySelection(c *ui.Context) bool {
+func (a *app) copySelection() bool {
+	c := ui.Current()
 	text := a.selectedText()
 	if text == "" {
 		return false
@@ -569,76 +585,69 @@ func (a *app) drawMarks(p *ui.Painter, box ui.Rect, l *render.Layout, page int) 
 // collect the items and once after one was picked, so it must add the same
 // items in the same order both times — the labels and the order are how the
 // choice is found again.
-func (a *app) pageMenu(c *ui.Context, m *ui.Menu) {
+func (a *app) pageMenu(m *ui.Menu) {
 	text := a.selectedText()
-	if m.Item(locales.MenuCopy()).Shortcut(ui.Cmd, ui.KeyC).Disabled(text == "").Chosen() {
-		a.copySelection(c)
-	}
-	if m.Item(locales.AddNote()).Disabled(a.pan == nil || text == "").Chosen() {
+	m.Item(locales.MenuCopy()).Shortcut(ui.Cmd, ui.KeyC).Disabled(text == "").OnClick(func() {
+		a.copySelection()
+	})
+	m.Item(locales.AddNote()).Disabled(a.pan == nil || text == "").OnClick(func() {
 		a.addNoteFromSelection()
-	}
+	})
 	if label := searchLabel(text); label != "" {
 		// The index may still be waiting for its first query; CanSearch also
 		// counts the document's lazy builder.
 		canSearch := a.pan != nil && a.pan.CanSearch()
-		if m.Item(label).Disabled(!canSearch).Chosen() {
+		m.Item(label).Disabled(!canSearch).OnClick(func() {
 			a.searchSelection(text)
-		}
+		})
 	}
-	if m.Item(locales.MenuSelectPage()).Disabled(a.showCover || a.layout == nil).Chosen() {
+	m.Item(locales.MenuSelectPage()).Disabled(a.showCover || a.layout == nil).OnClick(func() {
 		a.selectPage()
-	}
+	})
 	m.Separator()
-	if m.Item(locales.MenuClearSelection()).Disabled(len(a.selQuads) == 0).Chosen() {
+	m.Item(locales.MenuClearSelection()).Disabled(len(a.selQuads) == 0).OnClick(func() {
 		a.clearSelection()
-	}
+	})
 }
 
 // selectionMenu is the phone's card over a finished selection: the commands of
 // the page's context menu, on a finger's rows, opening at the point the finger
 // lifted. It is built only while a selection is on the page, so nothing pops
 // over an empty page.
-func (a *app) selectionMenu(c *ui.Context) {
-	anchor := ui.Box(c).Absolute().Left(a.pressX).Top(a.pressY).Size(0, 0)
-	m := ui.ContextMenuBase(c, anchor, &a.selMenu)
+func (a *app) selectionMenu() {
+	// TODO(mygo 1.0): .Left(a.pressX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Top(a.pressY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	anchor := ui.Box().Style(s.Position(s.Absolute), s.Left(a.pressX), s.Top(a.pressY), s.Width(0), s.Height(0))
+	// TODO(mygo 1.0): ui.ContextMenuBase takes a signal in 1.0, not a pointer: keep a.selMenu in a *ui.Signal and pass it
+	m := ui.ContextMenuBase(anchor, boolFieldSignal(&a.selMenu))
 	m.Popup(func(panel ui.Element) {
-		t := c.Theme()
-		panel.Background(t.Surface).Radius(14).Padding(6).Width(212)
-		a.selectionMenuItems(c, m)
+		panel.ObserveInput(a.watchPress).Style(s.Background(s.Palette.Surface), s.Radius(14), s.Padding(6), s.Width(212))
+		a.selectionMenuItems(m)
 	})
 }
 
 // selectionMenuItems fills the card with what the page menu offers, as rows.
-func (a *app) selectionMenuItems(c *ui.Context, m ui.MenuParts) {
-	t := c.Theme()
+func (a *app) selectionMenuItems(m *ui.MenuParts) {
 	text := a.selectedText()
-	row := func(label string, enabled bool) ui.Element {
-		it := m.Item().Padding(12, 14).Radius(10)
+	row := func(label string, enabled bool, action func()) {
+		it := m.Item().Style(s.Padding(12, 14), s.Radius(10), s.Hover(s.Background(s.Palette.SurfaceHover)))
 		it.Disabled(!enabled)
-		if enabled && it.Hovered() {
-			it.Background(t.SurfaceHover)
-		}
-		it.Children(func() {
-			ui.Text(c, label).FontSize(15).TextColor(t.Text)
+		it.OnClick(func() {
+			if enabled {
+				action()
+			}
+			m.Close()
 		})
-		return it
+		it.Children(func() {
+			ui.Text(label).Style(s.FontSize(15), s.TextColor(s.Palette.Text))
+		})
 	}
-	if it := row(locales.MenuCopy(), text != ""); it.Clicked() {
-		a.copySelection(c)
-	}
-	if it := row(locales.AddNote(), a.pan != nil && text != ""); it.Clicked() {
-		a.addNoteFromSelection()
-	}
+	row(locales.MenuCopy(), text != "", func() { a.copySelection() })
+	row(locales.AddNote(), a.pan != nil && text != "", a.addNoteFromSelection)
 	if label := searchLabel(text); label != "" {
 		canSearch := a.pan != nil && a.pan.CanSearch()
-		if it := row(label, canSearch); it.Clicked() {
-			a.searchSelection(text)
-		}
+		row(label, canSearch, func() { a.searchSelection(text) })
 	}
-	if it := row(locales.MenuSelectPage(), !a.showCover && a.layout != nil); it.Clicked() {
-		a.selectPage()
-	}
-	if it := row(locales.MenuClearSelection(), len(a.selQuads) > 0); it.Clicked() {
-		a.clearSelection()
-	}
+	row(locales.MenuSelectPage(), !a.showCover && a.layout != nil, a.selectPage)
+	row(locales.MenuClearSelection(), len(a.selQuads) > 0, a.clearSelection)
 }

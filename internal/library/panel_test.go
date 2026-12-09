@@ -31,7 +31,7 @@ func TestPanelDrawsAndOpens(t *testing.T) {
 		OnOpen:   func(path string) { opened = path },
 		OnReload: func() { reloaded++ },
 	}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 360, 480)
+	tt := ui.NewTester(func() { p.View() }, 360, 480)
 
 	if !tt.HasText("Alpha") || !tt.HasText("beta") {
 		t.Fatalf("titles not shown: %v", tt.Texts())
@@ -84,7 +84,7 @@ func TestPanelDrawsAndOpens(t *testing.T) {
 // TestPanelEmptyStates draws a hint instead of a blank panel.
 func TestPanelEmptyStates(t *testing.T) {
 	p := &Panel{Selected: -1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 300, 300)
+	tt := ui.NewTester(func() { p.View() }, 300, 300)
 	if !tt.HasText(locales.ShelfEmpty()) {
 		t.Fatalf("no library: %v", tt.Texts())
 	}

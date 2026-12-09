@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"image"
+	"math"
 	"testing"
 	"time"
 
@@ -70,8 +72,8 @@ func benchScrollApp(b testing.TB) *app {
 	}
 	a.syncSettingsFields()
 	b.Cleanup(func() {
-		if a.tileWork != nil {
-			a.tileWork.close()
+		if a.stripWork != nil {
+			a.stripWork.close()
 		}
 	})
 	pan.Jump = a.gotoLoc
@@ -83,86 +85,81 @@ func benchScrollApp(b testing.TB) *app {
 	return a
 }
 
-// BenchmarkScrollFrame measures one frame of a scrolling glide as the reader
-// drives it: the view built anew, the column moved, and the window painted.
+// BenchmarkScrollFrame measures one frame of a scrolling column when the band it
+// shows has not been baked: the view built anew, the column moved, and the
+// band's display lists replayed in the frame. It is the fallback, and the frame
+// a new place first shows.
 func BenchmarkScrollFrame(b *testing.B) {
 	a := benchScrollApp(b)
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.scrollY += 6
-		if a.scrollY > a.maxScroll() {
-			a.scrollY = 0
-		}
-		a.scrollGoal = a.scrollY
-		a.scrollAhead()
-		c.AnimationFrame()
-		a.view(c)
-	}, 1180, 800)
+	tt := ui.NewTester(a.view, 1180, 800)
 	tt.Frame()
+	a.paint.ResetGlyphStats()
 	b.ResetTimer()
+	var d scrollDrive
 	for i := 0; i < b.N; i++ {
-		tt.Advance(16 * time.Millisecond)
+		d.step(a, tt)
 	}
+	b.StopTimer()
+	b.ReportMetric(float64(a.paint.GlyphStats().Lookups)/float64(b.N), "glyphs/frame")
 }
 
-// BenchmarkScrollGlideFrame measures one frame of a scrolling glide in the two
-// kinds a glide is made of: the frame an event arrives in, which builds the
-// window, and the frames after it, which paint the column and nothing else. The
-// frames are counted by the reader's own performance log, so both rows are a
-// frame, not an iteration of the loop.
-func BenchmarkScrollGlideFrame(b *testing.B) {
-	for _, build := range []bool{true, false} {
-		name := "painting only"
-		if build {
-			name = "built anew"
-		}
-		b.Run(name, func(b *testing.B) {
-			a := benchScrollApp(b)
-			a.instant = false
-			path := b.TempDir() + "/perf.log"
-			perfStart(perfOptions{flag: true, file: path, reading: perfReading(a.opts, a.theme)})
-			if perf == nil {
-				b.Fatal("no performance log")
-			}
-			b.Cleanup(func() { perf.close() })
-			builds := 0
-			buildTime := time.Duration(0)
-			var tt *ui.Tester
-			tt = ui.NewTester(func(c *ui.Context) {
-				builds++
-				at := time.Now()
-				a.view(c)
-				buildTime += time.Since(at)
-			}, 1180, 800)
-			// The app's clock is the tester's, so the glide runs in the frames the
-			// tester runs and its motion is the same in both rows.
-			a.now = tt.Now
-			tt.Frame()
-			perf.frames = 0
-			builds = 0
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				if !a.gliding() || a.scrollY >= a.maxScroll()-1200 {
-					a.scrollTo(0)
-					// An ask, as a wheel's event is: the frame it arrives in builds.
-					a.scrollBy(1200)
-					a.services.Invalidate()
-				} else if build {
-					// Every frame built, which is what a glide cost before: an
-					// event's invalidate is only the reader's own asks here.
-					a.services.Invalidate()
-				}
-				tt.Advance(17 * time.Millisecond)
-			}
-			b.StopTimer()
-			frames := perf.frames
-			if frames == 0 {
-				b.Fatal("the log saw no frames")
-			}
-			b.ReportMetric(float64(builds)/float64(frames), "builds/frame")
-			b.ReportMetric(float64(buildTime.Nanoseconds())/float64(frames), "ns/build")
-			b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(frames), "ns/frame")
-		})
+// BenchmarkScrollStripFrame measures one frame of a scrolling column whose
+// strips are baked: the view built anew, the column moved, and the viewport
+// sampled from one image. The pixels are made here rather than baked, since what
+// the frame does with them is the same.
+func BenchmarkScrollStripFrame(b *testing.B) {
+	a := benchScrollApp(b)
+	tt := ui.NewTester(a.view, 1180, 800)
+	tt.Frame()
+	// A strip belongs to the layout and the sheet it was baked for: tell the
+	// frame the column it shows is the one this sheet wants, so nothing is laid
+	// out over the pixels. Then the pixels of every strip the column can show.
+	sw, sh, _ := a.layoutSheet(a.boxW, a.boxH)
+	a.layW, a.layH = sw, sh
+	a.layOpts, a.layPaper = a.opts, paperOf(a.palette())
+	a.invalidate()
+	tt.Frame()
+	key := a.strips.key
+	if key.layout == nil || !(key.scale > 0) || !(key.height > 0) {
+		b.Fatalf("no strip key: %+v", key)
 	}
+	w := int(math.Ceil(float64(key.width) * float64(key.scale)))
+	h := int(math.Ceil(float64(key.height) * float64(key.scale)))
+	if w <= 0 || h <= 0 {
+		b.Fatalf("a strip of %dx%d pixels", w, h)
+	}
+	pix := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := 0; i <= 3; i++ {
+		a.strips.entry[i] = &stripImage{bmp: ui.NewBitmap(pix), bytes: w * h * 4}
+	}
+	a.paint.ResetGlyphStats()
+	b.ResetTimer()
+	var d scrollDrive
+	for i := 0; i < b.N; i++ {
+		d.step(a, tt)
+	}
+	b.StopTimer()
+	b.ReportMetric(float64(a.paint.GlyphStats().Lookups)/float64(b.N), "glyphs/frame")
+}
+
+// scrollDrive is a reader scrolling a screenful down and back up: the strips it
+// shows are the ones the cache keeps, as they are in a book someone is reading.
+type scrollDrive struct{ y, dir float32 }
+
+func (d *scrollDrive) step(a *app, tt *ui.Tester) {
+	if d.dir == 0 {
+		d.dir = 1
+	}
+	d.y += 6 * d.dir
+	if d.y > 600 {
+		d.dir, d.y = -1, 600
+	}
+	if d.y < 0 {
+		d.dir, d.y = 1, 0
+	}
+	a.scrollY = d.y
+	a.invalidate()
+	tt.Advance(16 * time.Millisecond)
 }
 
 // BenchmarkPerfHUDFrame measures what the performance monitor costs a frame:

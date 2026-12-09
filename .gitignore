@@ -5,3 +5,5 @@ mygo_windows_*.syso
 /bookshot
 *.test
 __pycache__/
+/quire
+/.TMP/*.log

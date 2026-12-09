@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -15,8 +16,8 @@ import (
 // paintViewport replays the viewport of a scrolling column into a fresh frame,
 // as the reader's draw callback does, and returns the pixels.
 func paintViewport(l *render.Layout, up *UIPainter, scale, scrollY float32) *image.RGBA {
-	return ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	return ui.Render(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			counter := &countPainter{UIPainter: up}
 			drawViewport(l, p, counter, scrollY)
 		})

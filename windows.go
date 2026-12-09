@@ -56,9 +56,6 @@ type desk struct {
 	opts     reader.Options
 	theme    reader.Theme
 	themeSys bool
-	// tileDraw is where the scrolling column's tiles are rastered: "gpu" for a
-	// canvas the renderer draws, anything else for the window's worker.
-	tileDraw string
 	// systemDark is the desktop's appearance as last seen while MyGo followed
 	// it. A focused book window may force the process-wide appearance so its
 	// title buttons match the paper; the library still draws its own chrome on
@@ -228,6 +225,7 @@ func (d *desk) newApp() *app {
 func (d *desk) openReader(path string) *app {
 	a := d.newApp()
 	a.bookWindow = true
+	a.changed()
 	d.add(a)
 	a.newWindow()
 	a.openHere(path)
@@ -509,7 +507,7 @@ func (a *app) newWindow() {
 		// Nothing this window started may land in the next one. Cancel it
 		// before the window and its shared pointer go away.
 		a.closeTasks()
-		a.tileWork.close()
+		a.stripWork.close()
 		// Flush the debounced writing on the way out, and let the next window
 		// carry the app.
 		if a.st != nil {

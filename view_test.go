@@ -343,7 +343,7 @@ func TestWindowRendersEveryScreen(t *testing.T) {
 		if w == 0 || h == 0 {
 			w, h = 1180, 800
 		}
-		tt := ui.NewTester(a.view, w, h)
+		tt := ui.NewTester(a.view, float32(w), float32(h))
 		if s.dark {
 			tt.SetDark(true)
 		}
@@ -396,10 +396,10 @@ func TestDragSelectsTextAndCopiesIt(t *testing.T) {
 		t.Fatalf("the page box is not labelled: %q", tt.Texts())
 	}
 	// From the first lines down a few of them, inside the page's margins.
-	tt.Press(box.X+90, box.Y+80)
-	tt.Move(box.X+100, box.Y+124)
-	tt.Move(box.X+150, box.Y+160)
-	tt.Release(box.X+150, box.Y+160)
+	tt.Press(ui.Point{X: box.X + 90, Y: box.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: box.X + 100, Y: box.Y + 124})
+	tt.MoveTo(ui.Point{X: box.X + 150, Y: box.Y + 160})
+	tt.Release(ui.Point{X: box.X + 150, Y: box.Y + 160})
 	tt.Frame()
 
 	if len(a.selQuads) == 0 {
@@ -426,16 +426,16 @@ func TestDragSelectsTextAndCopiesIt(t *testing.T) {
 
 	// A click is a zero-length selection: it clears what the drag selected,
 	// and, as every click on the sheet does, turns the page.
-	tt.ClickAt(box.X+90, box.Y+80)
+	tt.ClickAt(ui.Point{X: box.X + 90, Y: box.Y + 80})
 	tt.Frame()
 	if len(a.selQuads) != 0 {
 		t.Errorf("the selection survived a click: %d quads", len(a.selQuads))
 	}
 
 	// So does Escape, which the page does not otherwise use.
-	tt.Press(box.X+90, box.Y+80)
-	tt.Move(box.X+140, box.Y+150)
-	tt.Release(box.X+140, box.Y+150)
+	tt.Press(ui.Point{X: box.X + 90, Y: box.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: box.X + 140, Y: box.Y + 150})
+	tt.Release(ui.Point{X: box.X + 140, Y: box.Y + 150})
 	tt.Frame()
 	if len(a.selQuads) == 0 {
 		t.Fatal("the second drag selected nothing")
@@ -523,7 +523,7 @@ func TestPageContextMenuActsOnTheSelection(t *testing.T) {
 	}
 
 	// Nothing selected: the menu is there, but copying is not.
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	menu := strings.Join(tt.Menu(), "|")
 	if !strings.Contains(menu, locales.MenuCopy()) || !strings.Contains(menu, locales.MenuSelectPage()) {
 		t.Fatalf("the page menu has no selection commands: %q", menu)
@@ -533,15 +533,15 @@ func TestPageContextMenuActsOnTheSelection(t *testing.T) {
 	}
 
 	// A drag, then copy from the menu.
-	tt.Press(box.X+90, box.Y+80)
-	tt.Move(box.X+180, box.Y+96)
-	tt.Release(box.X+180, box.Y+96)
+	tt.Press(ui.Point{X: box.X + 90, Y: box.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: box.X + 180, Y: box.Y + 96})
+	tt.Release(ui.Point{X: box.X + 180, Y: box.Y + 96})
 	tt.Frame()
 	want := a.selectedText()
 	if want == "" {
 		t.Fatal("the drag selected nothing")
 	}
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(locales.MenuCopy()); err != nil {
 		t.Fatalf("copy from the menu: %v (menu %q)", err, strings.Join(tt.Menu(), "|"))
@@ -551,7 +551,7 @@ func TestPageContextMenuActsOnTheSelection(t *testing.T) {
 	}
 
 	// 选中本页 covers the page, 清除选区 drops it.
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(locales.MenuSelectPage()); err != nil {
 		t.Fatalf("select page: %v (menu %q)", err, strings.Join(tt.Menu(), "|"))
@@ -562,7 +562,7 @@ func TestPageContextMenuActsOnTheSelection(t *testing.T) {
 	if strings.TrimSpace(a.sel.Text(a.doc)) == "" {
 		t.Error("选中本页 reads no text")
 	}
-	tt.RightClickAt(box.X+120, box.Y+120)
+	tt.RightClickAt(ui.Point{X: box.X + 120, Y: box.Y + 120})
 	tt.Frame()
 	if err := tt.ChooseMenuItem(locales.MenuClearSelection()); err != nil {
 		t.Fatalf("clear selection: %v (menu %q)", err, strings.Join(tt.Menu(), "|"))
@@ -572,9 +572,9 @@ func TestPageContextMenuActsOnTheSelection(t *testing.T) {
 	}
 
 	// Searching the selection fills the search panel with it.
-	tt.Press(box.X+90, box.Y+80)
-	tt.Move(box.X+180, box.Y+96)
-	tt.Release(box.X+180, box.Y+96)
+	tt.Press(ui.Point{X: box.X + 90, Y: box.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: box.X + 180, Y: box.Y + 96})
+	tt.Release(ui.Point{X: box.X + 180, Y: box.Y + 96})
 	tt.Frame()
 	text := a.selectedText()
 	label := searchLabel(text)
@@ -1173,7 +1173,7 @@ func TestWindowControlsLeaveRoomInTheView(t *testing.T) {
 	newLibrary := func(t *testing.T, w, h int) *ui.Tester {
 		t.Helper()
 		lib := &app{opts: reader.DefaultOptions(), instant: true}
-		return ui.NewTester(lib.view, w, h)
+		return ui.NewTester(lib.view, float32(w), float32(h))
 	}
 
 	t.Run("left", func(t *testing.T) {
@@ -1337,14 +1337,14 @@ func TestTheLeftEdgeGoesBackToTheLibrary(t *testing.T) {
 	if !ok {
 		t.Fatalf("no page to measure: %q", tt.Texts())
 	}
-	tt.Move(8, 400)
+	tt.MoveTo(ui.Point{X: 8, Y: 400})
 	tt.Frame()
 	after, ok := tt.Find(locales.PageLabel())
 	if !ok || after != before {
 		t.Errorf("the page moved when the chevron showed: %+v -> %+v", before, after)
 	}
 
-	tt.ClickAt(8, 400)
+	tt.ClickAt(ui.Point{X: 8, Y: 400})
 	if a.book != nil {
 		t.Errorf("the book is still open after the left edge click")
 	}
@@ -1368,22 +1368,22 @@ func TestClickTurnsAndDragSelects(t *testing.T) {
 	}
 
 	before := a.page
-	tt.ClickAt(body.X+body.W*3/4, body.Y+body.H/2)
+	tt.ClickAt(ui.Point{X: body.X + body.W*3/4, Y: body.Y + body.H/2})
 	if a.page <= before {
 		t.Errorf("a click on the right half left the page at %d, from %d", a.page, before)
 	}
 
 	on := a.page
-	tt.ClickAt(body.X+body.W/4, body.Y+body.H/2)
+	tt.ClickAt(ui.Point{X: body.X + body.W/4, Y: body.Y + body.H/2})
 	if a.page >= on {
 		t.Errorf("a click on the left half left the page at %d, from %d", a.page, on)
 	}
 
 	// A drag is a selection, not a turn, wherever it starts.
 	on = a.page
-	tt.Press(body.X+body.W*3/4, body.Y+80)
-	tt.Move(body.X+body.W*3/4, body.Y+160)
-	tt.Release(body.X+body.W*3/4, body.Y+160)
+	tt.Press(ui.Point{X: body.X + body.W*3/4, Y: body.Y + 80}, 0)
+	tt.MoveTo(ui.Point{X: body.X + body.W*3/4, Y: body.Y + 160})
+	tt.Release(ui.Point{X: body.X + body.W*3/4, Y: body.Y + 160})
 	if a.page != on {
 		t.Errorf("a drag turned the page from %d to %d", on, a.page)
 	}
@@ -1393,9 +1393,9 @@ func TestClickTurnsAndDragSelects(t *testing.T) {
 
 	// A hand may wobble during a click without meaning to select.
 	on = a.page
-	tt.Press(body.X+body.W*3/4, body.Y+220)
-	tt.Move(body.X+body.W*3/4+2, body.Y+220+2)
-	tt.Release(body.X+body.W*3/4+2, body.Y+220+2)
+	tt.Press(ui.Point{X: body.X + body.W*3/4, Y: body.Y + 220}, 0)
+	tt.MoveTo(ui.Point{X: body.X + body.W*3/4 + 2, Y: body.Y + 220 + 2})
+	tt.Release(ui.Point{X: body.X + body.W*3/4 + 2, Y: body.Y + 220 + 2})
 	if a.page == on {
 		t.Errorf("a click with a 2 DIP wobble did not turn the page at %d", on)
 	}
@@ -1427,7 +1427,7 @@ func TestRemovingABookFromTheShelfAsksFirst(t *testing.T) {
 	if !ok {
 		t.Fatalf("no cover for %q: %q", gone.Title, tt.Texts())
 	}
-	tt.Move(cover.X+cover.W/2, cover.Y+cover.H/2)
+	tt.MoveTo(ui.Point{X: cover.X + cover.W/2, Y: cover.Y + cover.H/2})
 	tt.Frame()
 	control, ok := tt.Find(locales.ShelfRemove())
 	if !ok {
@@ -1435,7 +1435,7 @@ func TestRemovingABookFromTheShelfAsksFirst(t *testing.T) {
 	}
 
 	// The click asks; it does not remove the book.
-	tt.ClickAt(control.X+control.W/2, control.Y+control.H/2)
+	tt.ClickAt(ui.Point{X: control.X + control.W/2, Y: control.Y + control.H/2})
 	if !tt.HasText(locales.ShelfRemoveTitle(gone.Title)) {
 		t.Fatalf("the click asked nothing: %q", tt.Texts())
 	}
@@ -1511,7 +1511,7 @@ func TestClickOnTheCoverOpensTheBook(t *testing.T) {
 		t.Fatalf("no sheet to click: %q", tt.Texts())
 	}
 	page := a.page
-	tt.ClickAt(sheet.X+sheet.W/2, sheet.Y+sheet.H/2)
+	tt.ClickAt(ui.Point{X: sheet.X + sheet.W/2, Y: sheet.Y + sheet.H/2})
 	if a.showCover {
 		t.Error("the cover stayed after a click on it")
 	}
@@ -1585,11 +1585,12 @@ func TestHeaderKeepsTheNameClearOfTheControls(t *testing.T) {
 		a.failed, a.status = tc.failed, "这一页放不下"
 		var leftEnd, rightStart float32
 		var place titlePlace
-		tt := ui.NewTester(func(c *ui.Context) {
-			a.header(c, c.Theme())
-			left, right := a.headLeft.Bounds(c), a.headRight.Bounds(c)
+		tt := ui.NewTester(func() {
+			c := ui.Current()
+			a.header(c.Theme())
+			left, right := a.headLeft.Bounds(), a.headRight.Bounds()
 			leftEnd, rightStart, place = left.X+left.W, right.X, a.headPlace
-		}, tc.width, 60)
+		}, float32(tc.width), 60)
 		tt.SetTitleBar(tc.bar)
 		tt.Frame()
 
@@ -1632,8 +1633,59 @@ func TestHeaderKeepsTheNameClearOfTheControls(t *testing.T) {
 		}
 		// The room settles: a bar that measured itself again every frame would
 		// ask for frames it never draws differently.
-		if tt.FramePending() {
+		if tt.FrameRequested() {
 			t.Errorf("%s: the bar keeps asking for frames", tc.name)
 		}
+	}
+}
+
+// A click in a real window is a press and a release with frames drawn between
+// them: the reader holds the button for a moment. The view must stay as it was
+// while the press is held — 1.0's DynamicOn would otherwise make the view anew
+// and the release would find nothing to click — so the click still lands, and
+// the frame after the release shows what it did.
+func TestAPressSurvivesTheFramesBeforeItsRelease(t *testing.T) {
+	a := newWindow(t)
+	a.book, a.layout, a.status = nil, nil, ""
+	a.showCover = false
+	a.pan.Show(appstate.SidebarNone)
+	tt := ui.NewTester(a.view, 1180, 800)
+	tt.Frame()
+	box, ok := tt.Find(locales.Sort())
+	if !ok {
+		t.Fatalf("no sort control on the shelf: %q", tt.Texts())
+	}
+	was := a.sortByTitle
+	at := ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}
+	tt.PressButton(at, 0, 1)
+	tt.ReleaseButton(at, 0)
+	if a.sortByTitle == was {
+		t.Errorf("a click held over a frame did nothing: sortByTitle is still %v", was)
+	}
+}
+
+// The same for a press inside a layer: a dialog is not inside the window's
+// view, so its own press is what keeps it mounted.
+func TestAPressInsideADialogSurvivesTheFramesBeforeItsRelease(t *testing.T) {
+	a := newWindow(t)
+	a.book, a.layout, a.status = nil, nil, ""
+	a.showCover = false
+	a.pan.Show(appstate.SidebarNone)
+	a.removePath, a.removeTitle = a.pan.Library.Entries[0].Path, a.pan.Library.Entries[0].Title
+	a.removeOpen = true
+	tt := ui.NewTester(a.view, 1180, 800)
+	tt.Frame()
+	box, ok := tt.Find(locales.Cancel())
+	if !ok {
+		t.Fatalf("the dialog has no cancel: %q", tt.Texts())
+	}
+	at := ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2}
+	tt.PressButton(at, 0, 1)
+	if !a.removeOpen {
+		t.Fatal("the press closed the dialog: a click happens on release")
+	}
+	tt.ReleaseButton(at, 0)
+	if a.removeOpen {
+		t.Errorf("a click held over a frame in a dialog did nothing: the question stays")
 	}
 }

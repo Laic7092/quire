@@ -14,19 +14,17 @@ import (
 // depends on the chrome. The bar is a layer over the sheet and not a row of it:
 // it takes no room from the page.
 func TestTheSheetIsTheWholeWindowUnderTheChrome(t *testing.T) {
-	a := newWindow(t)
-	var surface, area, body, bar, window ui.Rect
-	tt := ui.NewTester(func(c *ui.Context) {
-		a.view(c)
-		// The committed frame's boxes, which is what the draw follows.
-		surface, area, body = a.surface.Bounds(c), a.area.Bounds(c), a.body.Bounds(c)
-		bar = a.headBar.Bounds(c)
-		w, h := c.Size()
-		window = ui.Rect{W: w, H: h}
-	}, 1180, 800)
+	a, tt := newWindow(t), (*ui.Tester)(nil)
+	// The window's size, which the tester lays the view out at.
+	window := ui.Rect{W: 1180, H: 800}
+	tt = ui.NewTester(a.view, window.W, window.H)
 	tt.SetTitleBar(ui.TitleBar{Height: headerHeight})
 	tt.Frame()
 	tt.Frame()
+	// The committed frame's boxes, which is what the draw follows: they are
+	// read after the frames that laid them out (see view).
+	surface, area, body := a.surface.Bounds(), a.area.Bounds(), a.body.Bounds()
+	bar := a.headBar.Bounds()
 
 	if surface != window {
 		t.Errorf("the sheet covers %v of a %v window: the paper stops short of the edges", surface, window)
@@ -61,7 +59,7 @@ func TestTheBarsGoAwayDownTheColumn(t *testing.T) {
 		t.Fatalf("the bar's capsule is not drawn at (%d, %d): %v", x, y, got)
 	}
 
-	tt.Scroll(500, 400, 0, 120)
+	tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 120)
 	if a.chromeShown() {
 		t.Errorf("the bars stand out after the reader moved down the column")
 	}
@@ -71,7 +69,7 @@ func TestTheBarsGoAwayDownTheColumn(t *testing.T) {
 		t.Errorf("the head of the window is %v with the bar away, want the paper %v", got, paperPixel)
 	}
 
-	tt.Scroll(500, 400, 0, -120)
+	tt.Scroll(ui.Point{X: 500, Y: 400}, 0, -120)
 	if !a.chromeShown() {
 		t.Errorf("the bars are still away after the reader moved back up the column")
 	}
@@ -101,7 +99,7 @@ func TestTheBarsComeBackForTheReader(t *testing.T) {
 	a, tt := newScrollWindow(t)
 	away := func(what string) {
 		t.Helper()
-		tt.Scroll(500, 400, 0, 120)
+		tt.Scroll(ui.Point{X: 500, Y: 400}, 0, 120)
 		if a.chromeShown() {
 			t.Fatalf("the bars stand out %s", what)
 		}
@@ -109,21 +107,21 @@ func TestTheBarsComeBackForTheReader(t *testing.T) {
 	away("before the reader moved")
 
 	// The pointer at the head of the window, where the bar is.
-	tt.Move(500, headerHeight/2)
+	tt.MoveTo(ui.Point{X: 500, Y: headerHeight / 2})
 	if !a.chromeShown() {
 		t.Errorf("the pointer at the head of the window left the bars away")
 	}
 
 	// The pointer at the foot of the window, where the folio is.
-	tt.Move(500, 400)
+	tt.MoveTo(ui.Point{X: 500, Y: 400})
 	away("after the pointer left the head")
-	tt.Move(500, 759)
+	tt.MoveTo(ui.Point{X: 500, Y: 759})
 	if !a.chromeShown() {
 		t.Errorf("the pointer at the foot of the window left the bars away")
 	}
 
 	// The table of contents, whose rows the bar opens.
-	tt.Move(500, 400)
+	tt.MoveTo(ui.Point{X: 500, Y: 400})
 	away("after the pointer left the foot")
 	a.pan.Show(appstate.SidebarToc)
 	if !a.chromeShown() {

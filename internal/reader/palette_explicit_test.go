@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -135,8 +136,8 @@ func TestUIPainterWithPaletteDrawsCoverOnItsPaper(t *testing.T) {
 		if !up.SetImage(imageID, data) {
 			t.Fatal("the cover PNG did not decode")
 		}
-		return ui.Render(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		return ui.Render(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				if !up.DrawCover(p, imageID, r, 8) {
 					t.Fatal("DrawCover drew no cover")
 				}

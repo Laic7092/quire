@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laix/quire/internal/acquire"
 	"github.com/laix/quire/internal/source"
@@ -272,10 +273,11 @@ func TestSourceSheetUIRenders(t *testing.T) {
 		Elapsed: 5 * time.Millisecond,
 	}})
 
-	view := func(c *ui.Context) {
+	view := func() {
+		c := ui.Current()
 		t := c.Theme()
-		ui.Box(c).Fill().Background(t.Background).Children(func() {
-			a.sourceDialog(c, t)
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+			a.sourceDialog(t)
 		})
 	}
 	tt := ui.NewTester(view, 900, 700)
@@ -306,9 +308,10 @@ func TestSourceSheetSinglePanel(t *testing.T) {
 	a.find.openSheet("")
 
 	const width, height = 900, 700
-	view := func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGBA(255, 0, 0, 1)).Children(func() {
-			a.sourceDialog(c, c.Theme())
+	view := func() {
+		c := ui.Current()
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(255, 0, 0, 1))).Children(func() {
+			a.sourceDialog(c.Theme())
 		})
 	}
 	tt := ui.NewTester(view, width, height)
@@ -333,9 +336,10 @@ func TestSourceSheetSelectedFilterReadable(t *testing.T) {
 	a.chrome = systemChrome(false)
 	a.find.openSheet("")
 
-	view := func(c *ui.Context) {
-		ui.Box(c).Fill().Background(c.Theme().Background).Children(func() {
-			a.sourceDialog(c, c.Theme())
+	view := func() {
+		c := ui.Current()
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.Palette.Background)).Children(func() {
+			a.sourceDialog(c.Theme())
 		})
 	}
 	tt := ui.NewTester(view, 900, 700)

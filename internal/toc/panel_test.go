@@ -18,7 +18,7 @@ func panelEntries() []Entry {
 
 func TestPanelDrawsRows(t *testing.T) {
 	p := &Panel{Entries: panelEntries(), Selected: 1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt := ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 	for _, e := range p.Entries {
 		if !tt.HasText(e.Title) {
@@ -37,7 +37,7 @@ func TestPanelDrawsRows(t *testing.T) {
 func TestPanelJumpOnClick(t *testing.T) {
 	var jumped []Entry
 	p := &Panel{Entries: panelEntries(), Selected: 0, OnJump: func(e Entry) { jumped = append(jumped, e) }}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt := ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 
 	if err := tt.Click("第二章 再见"); err != nil {
@@ -61,14 +61,14 @@ func TestPanelJumpOnClick(t *testing.T) {
 
 func TestPanelEmpty(t *testing.T) {
 	p := &Panel{}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 200)
+	tt := ui.NewTester(func() { p.View() }, 320, 200)
 	tt.Frame()
 	if !tt.HasText(locales.TocEmpty()) {
 		t.Error("an empty panel drew no placeholder")
 	}
 	// Out-of-range selections are dropped, not kept.
 	p = &Panel{Entries: panelEntries(), Selected: 99}
-	tt = ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt = ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 	if p.Selected != -1 {
 		t.Errorf("Selected = %d, want -1", p.Selected)
@@ -77,7 +77,7 @@ func TestPanelEmpty(t *testing.T) {
 
 func TestPanelSelectCurrent(t *testing.T) {
 	p := &Panel{Entries: panelEntries(), Selected: -1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt := ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 	if !p.SelectCurrent() {
 		t.Fatal("SelectCurrent found nothing")
@@ -111,7 +111,7 @@ func TestPanelBlankTitleAndDeepIndent(t *testing.T) {
 		{Title: "", Chapter: 0, Page: 0, Pages: 1, Level: 40},
 		{Title: "第二章", Chapter: 1, Page: 1, Pages: 1, Level: 1},
 	}, Selected: -1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt := ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 	if !tt.HasText(locales.ChapterNumber(1)) {
 		t.Errorf("a blank row drew no fallback title: %v", tt.Texts())

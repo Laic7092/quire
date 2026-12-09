@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laix/quire/internal/icons"
 	"github.com/laix/quire/internal/reader"
@@ -18,114 +19,96 @@ const settingsWidth = 219
 // as cards with their names inside them, and the rest of the settings behind
 // "Customize". Every change is applied as it is made; the page follows a moment
 // later, once the reader stops moving a slider.
-func (a *app) settingsPanel(c *ui.Context, anchor ui.Element) {
+func (a *app) settingsPanel(anchor ui.Element) {
 	if !a.aaOpen {
 		return
 	}
-	if a.compact(c) {
+	if a.compact() {
 		// A phone shows the same settings as a sheet from the bottom edge: a
 		// popover anchored to a control in the bar is a pointer's shape, and a
 		// thumb cannot reach the top of the screen to dismiss it.
-		a.mobileSheet(c, &a.aaOpen, locales.ThemesSettings(), []float32{0.6, 0.9}, func() {
-			ui.Scroll(c).FillWidth().Grow(1).Children(func() {
-				ui.Column(c).FillWidth().Padding(10, 16, 19, 16).Children(func() {
-					a.settingsControls(c)
+		a.mobileSheet(&a.aaOpen, locales.ThemesSettings(), []float32{0.6, 0.9}, func() {
+			ui.ScrollView().Style(s.Width(s.Fill), s.Grow(1)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(10, 16, 19, 16)).Children(func() {
+					a.settingsControls()
 				})
 			})
 		})
 		return
 	}
 	pal := a.chrome
-	ui.PopoverBase(c, anchor, &a.aaOpen, func(panel ui.Element) {
+	ui.PopoverBase(anchor, boolFieldSignal(&a.aaOpen), func(panel ui.Element) {
 		// The panel hangs under the Aa, 9 DIPs below the bar, at its centre:
 		// the way Books anchors its own popover.
-		panel.Width(settingsWidth).Padding(0, 10, 19, 10).Radius(18).Gap(0).
-			Background(reader.UIColor(pal.Popover)).
-			Border(1, reader.UIColor(pal.Line)).
-			Shadow(0, 12, 34, 0, ui.RGBA(0, 0, 0, 0.36)).
-			AttachTo(anchor, ui.AnchorBottom, ui.AnchorTop).Margin(9, 0, 0, 0).
+		panel.ObserveInput(a.watchPress).Style(s.Width(settingsWidth), s.Padding(0, 10, 19, 10), s.Radius(18), s.Gap(0),
+			s.Background(reader.UIColor(pal.Popover)),
+			s.BorderWidth(1), s.BorderColor(reader.UIColor(pal.Line)),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 34, Color: s.RGBA(0, 0, 0, 0.36)})).
 			Children(func() {
-				ui.Row(c).FillWidth().Height(24).Center().Children(func() {
-					ui.Text(c, locales.ThemesSettings()).FontSize(11).FontWeight(600).
-						TextColor(a.settingsMuted())
+				ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					ui.Text(locales.ThemesSettings()).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(a.settingsMuted()))
 				})
-				a.settingsDivider(c)
-				ui.Box(c).Height(9)
-				a.settingsControls(c)
+				a.settingsDivider()
+				ui.Box().Style(s.Height(9))
+				a.settingsControls()
 			})
-		// The pointer under the Aa, drawn over the bar so the panel and its
-		// anchor read as one control, as Books' own popover does.
-		if b := anchor.Bounds(); b.W > 0 {
-			x := b.X + b.W/2 - 8
-			ui.Overlay(c, func() {
-				ui.Icon(c, icons.TriangleUp).Size(16, 8).
-					Absolute().Left(x).Top(b.Y + b.H + 2).
-					TextColor(reader.UIColor(pal.Popover)).PassThrough()
-			})
-		}
-	})
+	}, ui.Placement{Side: ui.SideBottom, Align: s.Center, Offset: 9})
 }
 
 // settingsControls is what the panel holds, from the size row down, whether it
 // is the desktop's popover or the phone's sheet.
-func (a *app) settingsControls(c *ui.Context) {
-	a.sizeRow(c)
-	ui.Box(c).Height(10)
-	a.themeGrid(c)
-	ui.Box(c).Height(12)
-	a.customRow(c)
+func (a *app) settingsControls() {
+	a.sizeRow()
+	ui.Box().Style(s.Height(10))
+	a.themeGrid()
+	ui.Box().Style(s.Height(12))
+	a.customRow()
 	if a.aaMore {
-		ui.Box(c).Height(10)
-		a.settingsDetail(c)
+		ui.Box().Style(s.Height(10))
+		a.settingsDetail()
 	}
 }
 
 // settingsMuted is the caption colour on the panel, which sits on the popover
 // colour rather than on the page.
-func (a *app) settingsMuted() ui.Color {
+func (a *app) settingsMuted() s.Color {
 	return reader.UIColor(a.chrome.Muted)
 }
 
 // settingsInk is the ink on the popover's raised controls: white-ish on the
 // dark papers, nearly black on the light ones.
-func (a *app) settingsInk() ui.Color {
+func (a *app) settingsInk() s.Color {
 	return reader.UIColor(a.chrome.OnToolbar)
 }
 
 // sizeRow is the segmented control at the top of the panel: a smaller size and
 // a larger one in one capsule, then the appearance control in its own, as
 // Books draws it.
-func (a *app) sizeRow(c *ui.Context) {
+func (a *app) sizeRow() {
 	pal := a.chrome
-	ui.Row(c).FillWidth().Height(38).Gap(6).Children(func() {
-		group := ui.Row(c).Height(38).Radius(19).Grow(1).
-			Background(reader.UIColor(pal.Raised)).AlignItems(ui.Center)
+	ui.Row().Style(s.Width(s.Fill), s.Height(38), s.Gap(6)).Children(func() {
+		group := ui.Row().Style(s.Height(38), s.Radius(19), s.Grow(1), s.Background(reader.UIColor(pal.Raised)), s.Align(s.Center))
 		group.Children(func() {
-			a.sizeCell(c, 13, locales.SettingsSmallerText(), func() { a.changeFont(-1) })
-			divider := ui.Box(c).Width(1).Height(20).Background(reader.UIColor(pal.OnToolbar).Alpha(0.30))
-			divider.Margin(0, 0)
-			a.sizeCell(c, 21, locales.SettingsLargerText(), func() { a.changeFont(1) })
+			a.sizeCell(13, locales.SettingsSmallerText(), func() { a.changeFont(-1) })
+			ui.Box().Style(s.Width(1), s.Height(20), s.Background(reader.UIColor(pal.OnToolbar).Alpha(0.30)), s.Margin(0, 0))
+			a.sizeCell(21, locales.SettingsLargerText(), func() { a.changeFont(1) })
 		})
-		appearance := ui.Box(c).Width(63).Height(38).Radius(19).Center().
-			Background(reader.UIColor(pal.Raised)).Cursor(ui.CursorPointer).
+		appearance := ui.Box().Style(s.Width(63), s.Height(38), s.Radius(19), s.Align(s.Center), s.Justify(s.Center), s.Background(reader.UIColor(pal.Raised)), s.Cursor(s.CursorPointer)).
 			Label(locales.SettingsAppearance())
 		appearance.OnClick(func() { a.aaMore = !a.aaMore })
 		appearance.Children(func() {
-			ui.Icon(c, icons.SunHorizon).Size(17, 17).TextColor(a.settingsInk())
+			ui.Icon(icons.SunHorizon).Style(s.Width(17), s.Height(17), s.TextColor(a.settingsInk()))
 		})
 	})
 }
 
 // sizeCell is one half of the size control: a letter at the size it stands for.
-func (a *app) sizeCell(c *ui.Context, size float32, label string, onClick func()) {
+func (a *app) sizeCell(size float32, label string, onClick func()) {
 	pal := a.chrome
-	cell := ui.Box(c).Grow(1).FillHeight().Center().Cursor(ui.CursorPointer).Label(label)
-	if cell.Hovered() {
-		cell.Background(reader.UIColor(pal.Hover))
-	}
+	cell := ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(reader.UIColor(pal.Hover)))).Label(label)
 	cell.OnClick(onClick)
 	cell.Children(func() {
-		ui.Text(c, "A").FontSize(size).TextColor(a.settingsInk())
+		ui.Text("A").Style(s.FontSize(size), s.TextColor(a.settingsInk()))
 	})
 }
 
@@ -149,70 +132,69 @@ func themeLabel(t reader.Theme) string {
 
 // themeGrid is the papers: three cards a row, each printed in its own colours,
 // with its "Aa" and its name inside, and a ring around the one being read.
-func (a *app) themeGrid(c *ui.Context) {
-	ui.Grid(c).Columns(3).Gap(7).Children(func() {
+func (a *app) themeGrid() {
+	ui.Box().Style(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(7)).Children(func() {
 		for _, theme := range reader.ThemeOrder {
-			a.themeCard(c, theme)
+			a.themeCard(theme)
 		}
 	})
 }
 
-func (a *app) themeCard(c *ui.Context, theme reader.Theme) {
+func (a *app) themeCard(theme reader.Theme) {
+	c := ui.Current()
 	pal := reader.ForTheme(theme)
 	chosen := a.paperTheme(c.Theme().Dark) == theme
-	card := ui.Column(c).Height(55).Radius(12).Background(reader.UIColor(pal.Paper)).
-		Center().Cursor(ui.CursorPointer).Label(themeLabel(theme))
+	card := ui.Column().Style(s.Height(55), s.Radius(12), s.Background(reader.UIColor(pal.Paper)), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(themeLabel(theme))
 	switch {
 	case chosen:
 		// The ring is the paper's own ink, so it reads on white and on
 		// graphite alike, one step thicker than the card's edge.
-		card.Border(1, reader.UIColor(pal.Ink))
+		card.Style(s.BorderWidth(1), s.BorderColor(reader.UIColor(pal.Ink)))
 	case theme.Dark():
 		// A dark card needs an edge of its own to sit on the popover.
-		card.Border(1, reader.UIColor(pal.OnToolbar).Alpha(0.22))
+		card.Style(s.BorderWidth(1), s.BorderColor(reader.UIColor(pal.OnToolbar).Alpha(0.22)))
 	}
 	card.OnClick(func() { a.setTheme(theme) })
 	card.Children(func() {
-		ui.Column(c).Gap(0).Center().Children(func() {
-			ui.Text(c, "Aa").FontSize(24).TextColor(reader.UIColor(pal.Ink))
-			ui.Text(c, themeLabel(theme)).FontSize(10).TextColor(reader.UIColor(pal.Ink))
+		ui.Column().Style(s.Gap(0), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+			ui.Text("Aa").Style(s.FontSize(24), s.TextColor(reader.UIColor(pal.Ink)))
+			ui.Text(themeLabel(theme)).Style(s.FontSize(10), s.TextColor(reader.UIColor(pal.Ink)))
 		})
 	})
 }
 
 // settingsDivider is the hairline under the panel's title, and between the
 // settings "Customize" opens.
-func (a *app) settingsDivider(c *ui.Context) {
-	ui.Box(c).FillWidth().Height(1).Background(reader.UIColor(a.chrome.Line))
+func (a *app) settingsDivider() {
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(reader.UIColor(a.chrome.Line)))
 }
 
 // customRow is the foot of the panel: the way to the sizes, the leading, the
 // face and the margins, as Books puts "Customize" under its themes.
-func (a *app) customRow(c *ui.Context) {
+func (a *app) customRow() {
 	pal := a.chrome
-	row := ui.Row(c).FillWidth().Height(36).Center().Gap(7).Radius(12).
-		Background(reader.UIColor(pal.Raised)).Cursor(ui.CursorPointer).Label(locales.SettingsCustomize())
+	row := ui.Row().Style(s.Width(s.Fill), s.Height(36), s.Align(s.Center), s.Justify(s.Center), s.Gap(7), s.Radius(12), s.Background(reader.UIColor(pal.Raised)), s.Cursor(s.CursorPointer)).Label(locales.SettingsCustomize())
 	row.OnClick(func() { a.aaMore = !a.aaMore })
 	row.Children(func() {
-		ui.Icon(c, icons.Gear).Size(13, 13).TextColor(a.settingsInk())
-		ui.Text(c, locales.SettingsCustomize()).FontSize(12.5).FontWeight(600).TextColor(a.settingsInk())
+		ui.Icon(icons.Gear).Style(s.Width(13), s.Height(13), s.TextColor(a.settingsInk()))
+		ui.Text(locales.SettingsCustomize()).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(a.settingsInk()))
 	})
 }
 
 // settingsDetail is what "Customize" opens: the size, the leading and the
 // margins as sliders, the face and the alignment as pairs, and two pages or one.
-func (a *app) settingsDetail(c *ui.Context) {
-	a.sliderRow(c, locales.SettingsSize(), fmt.Sprintf("%.0f", a.opts.FontSize), &a.uiSize,
+func (a *app) settingsDetail() {
+	a.sliderRow(locales.SettingsSize(), fmt.Sprintf("%.0f", a.opts.FontSize), &a.uiSize,
 		reader.MinFontSize, reader.MaxFontSize, func() {
 			a.setOptions(withFontSize(a.opts, round(float32(a.uiSize), 1)))
 		})
-	a.sliderRow(c, locales.SettingsLeading(), fmt.Sprintf("%.2f", a.opts.LineHeight), &a.uiLeading,
+	a.sliderRow(locales.SettingsLeading(), fmt.Sprintf("%.2f", a.opts.LineHeight), &a.uiLeading,
 		reader.MinLeading, reader.MaxLeading, func() {
 			o := a.opts
 			o.LineHeight = round(float32(a.uiLeading), 0.05)
 			a.setOptions(o)
 		})
-	a.sliderRow(c, locales.SettingsMargins(), fmt.Sprintf("%.0f", a.opts.Margin), &a.uiMargin,
+	a.sliderRow(locales.SettingsMargins(), fmt.Sprintf("%.0f", a.opts.Margin), &a.uiMargin,
 		reader.MinMargin, reader.MaxMargin, func() {
 			o := a.opts
 			o.Margin = round(float32(a.uiMargin), 1)
@@ -222,7 +204,7 @@ func (a *app) settingsDetail(c *ui.Context) {
 	if a.opts.Font == reader.FontSans {
 		face = 1
 	}
-	a.choose(c, locales.SettingsTypeface(), face, func(choice int) {
+	a.choose(locales.SettingsTypeface(), face, func(choice int) {
 		o := a.opts
 		o.Font = reader.FontSerif
 		if choice == 1 {
@@ -234,7 +216,7 @@ func (a *app) settingsDetail(c *ui.Context) {
 	if !a.opts.Justify {
 		align = 1
 	}
-	a.choose(c, locales.SettingsAlignment(), align, func(choice int) {
+	a.choose(locales.SettingsAlignment(), align, func(choice int) {
 		o := a.opts
 		o.Justify = choice == 0
 		a.setOptions(o)
@@ -243,7 +225,7 @@ func (a *app) settingsDetail(c *ui.Context) {
 	// would see no change: save it and lay the sheet out again here.
 	// The row is the control, as Books lets the whole line be pressed; the
 	// pill at its right shows the state.
-	a.switchRow(c, locales.SettingsTwoPages(), a.opts.Spread, func(on bool) {
+	a.switchRow(locales.SettingsTwoPages(), a.opts.Spread, func(on bool) {
 		a.opts.Spread = on
 		a.savePrefs()
 		a.layW, a.layH = 0, 0
@@ -255,7 +237,7 @@ func (a *app) settingsDetail(c *ui.Context) {
 	if a.opts.Turn == reader.TurnFade {
 		turn = 1
 	}
-	a.choose(c, locales.SettingsTurn(), turn, func(choice int) {
+	a.choose(locales.SettingsTurn(), turn, func(choice int) {
 		t := reader.TurnSlide
 		if choice == 1 {
 			t = reader.TurnFade
@@ -265,56 +247,37 @@ func (a *app) settingsDetail(c *ui.Context) {
 	// Scrolling reads the book as one column. It is a layout mode, so it goes
 	// through setOptions like the type settings: the sheet follows once the
 	// reader stops pressing.
-	a.switchRow(c, locales.SettingsScrolling(), a.opts.Scroll, func(on bool) {
+	a.switchRow(locales.SettingsScrolling(), a.opts.Scroll, func(on bool) {
 		o := a.opts
 		o.Scroll = on
 		a.setOptions(o)
 	})
-	// Where the column's tiles are rastered: the window's worker in software, or
-	// a canvas the renderer draws on the GPU. A tile holds what it was drawn
-	// with, so the ones on screen are dropped and drawn again by the other way.
-	draw := 0
-	if a.tileGPU() {
-		draw = 1
-	}
-	a.choose(c, locales.SettingsTiles(), draw, func(choice int) {
-		way := tileDrawWorker
-		if choice == 1 {
-			way = tileDrawGPU
-		}
-		a.setTileDraw(way)
-	}, locales.SettingsTilesWorker(), locales.SettingsTilesGPU())
-	if ui.Button(c, locales.SettingsReset()).Clicked() {
+	ui.Button(locales.SettingsReset()).OnClick(func() {
 		a.setOptions(reader.DefaultOptions())
 		a.syncSettingsFields()
-	}
+	})
 }
 
 // switchRow is a setting that is on or off, drawn as the line Books has: the name
 // at the left and a pill at the right, the whole row pressable.
-func (a *app) switchRow(c *ui.Context, label string, on bool, onSet func(bool)) {
+func (a *app) switchRow(label string, on bool, onSet func(bool)) {
 	pal := a.chrome
-	row := ui.Row(c).FillWidth().Height(24).AlignItems(ui.Center).Gap(6).
-		Radius(6).Cursor(ui.CursorPointer).Label(label)
-	if row.Hovered() {
-		row.Background(reader.UIColor(pal.Hover))
-	}
+	row := ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Align(s.Center), s.Gap(6), s.Radius(6), s.Cursor(s.CursorPointer), s.Hover(s.Background(reader.UIColor(pal.Hover)))).Label(label)
 	row.OnClick(func() { onSet(!on) })
 	row.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(a.settingsMuted())
-		ui.Spacer(c)
-		track := ui.Box(c).Width(32).Height(18).Radius(9).Center()
-		track.Background(reader.UIColor(pal.Line))
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(a.settingsMuted()))
+		ui.Spacer()
+		trackBg := reader.UIColor(pal.Line)
 		if on {
-			track.Background(reader.UIColor(pal.Accent))
+			trackBg = reader.UIColor(pal.Accent)
 		}
+		track := ui.Box().Style(s.Width(32), s.Height(18), s.Radius(9), s.Align(s.Center), s.Justify(s.Center), s.Background(trackBg))
 		track.Children(func() {
-			knob := ui.Box(c).Width(14).Height(14).Radius(7)
-			knob.Background(reader.UIColor(pal.Popover))
+			knob := ui.Box().Style(s.Width(14), s.Height(14), s.Radius(7), s.Background(reader.UIColor(pal.Popover)))
 			if on {
-				knob.MarginStart(14)
+				knob.Style(s.MarginStart(14))
 			} else {
-				knob.MarginEnd(14)
+				knob.Style(s.MarginEnd(14))
 			}
 		})
 	})
@@ -323,23 +286,21 @@ func (a *app) switchRow(c *ui.Context, label string, on bool, onSet func(bool)) 
 // choose is a pair of settings that exclude each other, drawn as the panel's own
 // segmented control rather than a button: the chosen half is filled, as Books
 // fills the size row at the top. It takes *choice, and reports whether it moved.
-func (a *app) choose(c *ui.Context, label string, chosen int, onPick func(int), labels ...string) {
+func (a *app) choose(label string, chosen int, onPick func(int), labels ...string) {
 	pal := a.chrome
-	ui.Column(c).Gap(2).Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(a.settingsMuted())
-		ui.Row(c).FillWidth().Height(25).Radius(7).Padding(2).Gap(2).
-			Background(reader.UIColor(pal.Raised)).Label(label).Children(func() {
+	ui.Column().Style(s.Gap(2)).Children(func() {
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(a.settingsMuted()))
+		ui.Row().Style(s.Width(s.Fill), s.Height(25), s.Radius(7), s.Padding(2), s.Gap(2), s.Background(reader.UIColor(pal.Raised))).Label(label).Children(func() {
 			for i, name := range labels {
 				i, name := i, name
-				cell := ui.Box(c).Grow(1).FillHeight().Radius(6).Center().
-					Cursor(ui.CursorPointer).Label(name)
+				cell := ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(name)
 				ink := a.settingsMuted()
 				if i == chosen {
-					cell.Background(reader.UIColor(pal.Hover))
+					cell.Style(s.Background(reader.UIColor(pal.Hover)))
 					ink = reader.UIColor(pal.Text)
 				}
 				cell.Children(func() {
-					ui.Text(c, name).FontSize(11).TextColor(ink)
+					ui.Text(name).Style(s.FontSize(11), s.TextColor(ink))
 				})
 				cell.OnClick(func() {
 					if chosen != i {
@@ -377,16 +338,18 @@ func (a *app) syncSettingsFields() {
 
 // sliderRow is one labelled slider of the panel: its name, its value, and the
 // slider itself, which calls changed when the reader moves it.
-func (a *app) sliderRow(c *ui.Context, label, value string, v *float64, lo, hi float64, changed func()) {
+func (a *app) sliderRow(label, value string, v *float64, lo, hi float64, changed func()) {
 	muted := a.settingsMuted()
-	ui.Column(c).Gap(1).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, label).FontSize(11).TextColor(muted).Grow(1)
-			ui.Text(c, value).FontSize(11).TextColor(muted)
+	ui.Column().Style(s.Gap(1)).Children(func() {
+		ui.Row().Style(s.Align(s.Center)).Children(func() {
+			ui.Text(label).Style(s.FontSize(11), s.TextColor(muted), s.Grow(1))
+			ui.Text(value).Style(s.FontSize(11), s.TextColor(muted))
 		})
-		slider := ui.Slider(c, v, lo, hi).Label(label)
-		if slider.Changed() {
+		sig := floatFieldSignal(v)
+		slider := ui.Slider(sig, lo, hi).Label(label)
+		slider.OnChange(func() {
+			*v = sig.Get()
 			changed()
-		}
+		})
 	})
 }

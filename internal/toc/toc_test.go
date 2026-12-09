@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/laic7092/layx/render"
 	"github.com/laix/quire/internal/book"
 	"github.com/laix/quire/internal/reader"
-	"github.com/laic7092/layx/render"
 )
 
 // sampleBook opens the committed sample every layout test uses.
@@ -547,7 +547,7 @@ func TestNavigationRowWithoutTargetFallsBackToChapter(t *testing.T) {
 	p := &Panel{Entries: entries, Selected: -1}
 	var jumped []Entry
 	p.OnJump = func(e Entry) { jumped = append(jumped, e) }
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 400)
+	tt := ui.NewTester(func() { p.View() }, 320, 400)
 	tt.Frame()
 	if err := tt.Click("失效的锚点"); err != nil {
 		t.Fatal(err)

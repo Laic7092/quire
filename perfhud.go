@@ -6,6 +6,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,7 +20,7 @@ import (
 // because the difference between them is the diagnosis:
 //
 //   - build: our own view pass, what a frame that builds the view costs us;
-//   - paint: our draw callback, the tiles composited and the marks over them;
+//   - paint: our draw callback, the strips composited and the marks over them;
 //   - rest: what a frame took beyond those two — the engine's layout, commit,
 //     draw submission, present and wait for the display.
 //
@@ -53,19 +54,16 @@ const (
 )
 
 // hud is the monitor's own state: the frame being measured and the second it
-// falls in. The sheet leaves the build, the paint and the tiles of the frame it
+// falls in. The sheet leaves the build, the paint and the strips of the frame it
 // drew, and the panel reads them, draws them and resets them.
 type hud struct {
 	on bool
 
-	at    time.Time     // when the last frame began, from the painter's clock
-	gap   time.Duration // from that frame to this one: the whole frame
-	paint time.Duration // our draw callback's cost, this frame
-	tiles int           // tile canvases the frame composed
-	// tileWay says where they were rastered: "cpu" by the window's worker, "gpu"
-	// by the renderer (see tiles.go).
-	tileWay string
-	built   bool // this frame built the view
+	at     time.Time     // when the last frame began, from the painter's clock
+	gap    time.Duration // from that frame to this one: the whole frame
+	paint  time.Duration // our draw callback's cost, this frame
+	strips int           // strips the frame composited
+	built  bool          // this frame built the view
 
 	buildAt  time.Time     // when the build pass under way began
 	buildSum time.Duration // what this frame's build passes cost together
@@ -120,7 +118,7 @@ type hudLine struct {
 	row   int
 	dx    float32 // DIPs from the panel's left edge
 	text  string
-	color ui.Color
+	color style.Color
 }
 
 // beginBuild marks the start of a frame's build pass.
@@ -138,14 +136,32 @@ func (h *hud) endBuild() {
 	}
 }
 
+// noteBuild counts the pass that made the window, from the frame it was made
+// in: a window made where a change arrives is the frame's build, whichever pass
+// of the frame it happened in.
+func (h *hud) noteBuild(start time.Time) {
+	if !h.on || start.IsZero() {
+		return
+	}
+	h.buildSum += time.Since(start)
+	h.built = true
+}
+
+// forgetBuild drops a pass that made nothing, so the next frame to make the
+// window is measured on its own.
+func (h *hud) forgetBuild() { h.buildAt = time.Time{} }
+
 // frameDone is what the sheet tells the panel: whether the frame it just drew
-// built the view or only painted it, what its build cost, and how many tiles it
+// built the view or only painted it, what its build cost, and how many strips it
 // put on the screen.
-func (h *hud) frameDone(built bool, paint time.Duration, tiles int) {
+func (h *hud) frameDone(built bool, paint time.Duration, strips int) {
 	if !h.on {
 		return
 	}
-	h.built, h.paint, h.tiles = built, paint, tiles
+	// A frame that made nothing still paints: what the pass before it made is
+	// the build the panel is told about (see flushState).
+	h.built = h.built || built
+	h.paint, h.strips = paint, strips
 }
 
 // reset forgets what was measured, as the panel opens, and with it the canvas
@@ -207,7 +223,7 @@ func (a *app) drawHUD(p *ui.Painter, r ui.Rect) {
 	// What the sheet left is the frame this panel is painted for: the sheet
 	// painted before the panel did.
 	build, paint, built := h.buildSum, h.paint, h.built
-	// tiles is not cleared here: the panel's text is built from it now and then,
+	// strips is not cleared here: the panel's text is built from it now and then,
 	// not every frame, and the next frame reports it again.
 	h.buildSum, h.paint, h.built = 0, 0, false
 	if built {
@@ -249,11 +265,11 @@ func (a *app) drawHUD(p *ui.Painter, r ui.Rect) {
 
 // figures is the panel's text as the frames have left it, row by row.
 func (h *hud) figures(out []hudLine) []hudLine {
-	muted := ui.RGBA(146, 155, 166, 1)
-	text := ui.RGBA(228, 232, 238, 1)
-	okC := ui.RGBA(118, 202, 140, 1)
-	warnC := ui.RGBA(232, 190, 92, 1)
-	badC := ui.RGBA(236, 108, 98, 1)
+	muted := style.RGBA(146, 155, 166, 1)
+	text := style.RGBA(228, 232, 238, 1)
+	okC := style.RGBA(118, 202, 140, 1)
+	warnC := style.RGBA(232, 190, 92, 1)
+	badC := style.RGBA(236, 108, 98, 1)
 	gapC := okC
 	// A frame is late against the display's own interval, which the frames before
 	// it told: 16.7 ms of a 60 Hz screen is a frame that waited, not one that
@@ -272,7 +288,7 @@ func (h *hud) figures(out []hudLine) []hudLine {
 	if h.gap > budget*3/2 {
 		restC = badC
 	}
-	row := func(r int, s string, c ui.Color, dx ...float32) []hudLine {
+	row := func(r int, s string, c style.Color, dx ...float32) []hudLine {
 		x := float32(0)
 		if len(dx) > 0 {
 			x = dx[0]
@@ -289,7 +305,7 @@ func (h *hud) figures(out []hudLine) []hudLine {
 		missC = warnC
 	}
 	out = row(3, fmt.Sprintf("built %.0f/s  miss %d/s", h.buildRate, h.missRate), missC)
-	out = row(4, fmt.Sprintf("tiles %d %s  dpr %.2f  %.0fx%.0f", h.tiles, h.tileWay, h.scale, h.winW, h.winH), text)
+	out = row(4, fmt.Sprintf("strips %d  dpr %.2f  %.0fx%.0f", h.strips, h.scale, h.winW, h.winH), text)
 	out = row(5, fmt.Sprintf("heap %.0f MB  gc %d", h.heap, h.gcs), muted)
 	// The strip the canvas is about to hold, taken now: it moves with the canvas,
 	// not with the frames it is composited in.
@@ -313,14 +329,15 @@ func (h *hud) rateName() string {
 // the figures are shaped at the screen's ratio and the panel is as sharp as the
 // text under it.
 func (h *hud) paintPanel(p *ui.Painter, w, hgt, scale float32) {
-	okC := ui.RGBA(118, 202, 140, 1)
-	warnC := ui.RGBA(232, 190, 92, 1)
-	badC := ui.RGBA(236, 108, 98, 1)
-	p.Fill(ui.Rect{W: w, H: hgt}, ui.RGBA(14, 16, 18, 0.86), 8*scale)
+	okC := style.RGBA(118, 202, 140, 1)
+	warnC := style.RGBA(232, 190, 92, 1)
+	badC := style.RGBA(236, 108, 98, 1)
+	p.Fill(ui.Rect{W: w, H: hgt}, style.RGBA(14, 16, 18, 0.86), 8*scale)
 	const size, lead float32 = 10.5, 13
 	for _, ln := range h.lines {
 		y := (7 + float32(ln.row)*lead) * scale
-		p.Text((9+ln.dx)*scale, y, ln.text, size*scale, ln.color)
+		l := p.ShapeText(ln.text, style.FontSize(size*scale), w)
+		p.Text(l, (9+ln.dx)*scale, y, ln.color)
 	}
 	// The frames before this one as bars, as tall as their gaps: a hitch shows as
 	// a spike, where a mean would hide it.
@@ -338,7 +355,7 @@ func (h *hud) paintPanel(p *ui.Painter, w, hgt, scale float32) {
 	for _, v := range h.stripMs {
 		hi = max(hi, v)
 	}
-	p.Fill(ui.Rect{X: x, Y: base, W: wid, H: max(scale, 1)}, ui.RGBA(255, 255, 255, 0.10), 0)
+	p.Fill(ui.Rect{X: x, Y: base, W: wid, H: max(scale, 1)}, style.RGBA(255, 255, 255, 0.10), 0)
 	for i := 0; i < n; i++ {
 		v := h.stripMs[(h.stripN+i)%n]
 		if v <= 0 {
@@ -371,14 +388,15 @@ func msf(d time.Duration) float32 { return float32(d.Microseconds()) / 1000 }
 // perfHUD builds the monitor: the panel at the right edge of the window, half
 // way down it, over whatever the window shows and taking no pointer, so a tap
 // where it lies still reaches the page.
-func (a *app) perfHUD(c *ui.Context) {
+func (a *app) perfHUD() {
+	c := ui.Current()
 	if !a.hud.on {
 		return
 	}
-	a.hud.winW, a.hud.winH = c.Size()
-	ui.Column(c).Absolute().Right(6).Top(0).Bottom(0).Width(hudPanelWidth).
-		Center().PassThrough().Children(func() {
-		ui.Box(c).Width(hudPanelWidth).Height(hudPanelHeight).PassThrough().Draw(a.drawHUD)
+	sz := c.Size().Get()
+	a.hud.winW, a.hud.winH = sz.Width, sz.Height
+	ui.Column().Style(style.Position(style.Absolute), style.Right(6), style.Top(0), style.Bottom(0), style.Width(hudPanelWidth), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
+		ui.Box().Style(style.Width(hudPanelWidth), style.Height(hudPanelHeight)).PassThrough(true).Draw(a.drawHUD)
 	})
 }
 
@@ -389,6 +407,9 @@ func (a *app) togglePerfHUD() {
 	} else {
 		a.hud.reset()
 	}
+	// The panel appears or goes with the change, and the frames that measure it
+	// are asked for (see view).
+	a.changed()
 	a.services.Invalidate()
 }
 

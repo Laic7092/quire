@@ -21,13 +21,12 @@ func watchRest(t *testing.T, name string, tt *ui.Tester, builds *int) {
 	t.Helper()
 	tt.Frame()
 	*builds = 0
-	start := tt.Now()
-	for tt.Now().Sub(start) < rest {
+	for i := 0; i < int(rest/(100*time.Millisecond)); i++ {
 		tt.Advance(100 * time.Millisecond)
 	}
-	if *builds != 0 || tt.FramePending() {
+	if *builds != 0 || tt.FrameRequested() {
 		t.Errorf("%s: a window at rest built %d frames and %v asking for another; resting must cost no frame",
-			name, *builds, map[bool]string{true: "is", false: "is not"}[tt.FramePending()])
+			name, *builds, map[bool]string{true: "is", false: "is not"}[tt.FrameRequested()])
 	}
 }
 
@@ -51,7 +50,7 @@ func TestRestingWindowDrawsNoFrames(t *testing.T) {
 	for _, tc := range paged {
 		a := newWindow(t)
 		builds := 0
-		tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1180, 800)
+		tt := ui.NewTester(func() { builds++; a.view() }, 1180, 800)
 		tt.Frame()
 		tc.set(a)
 		t.Run(tc.name, func(t *testing.T) { watchRest(t, tc.name, tt, &builds) })
@@ -61,14 +60,14 @@ func TestRestingWindowDrawsNoFrames(t *testing.T) {
 		a := newWindow(t)
 		a.book, a.bookWindow = nil, false
 		builds := 0
-		tt := ui.NewTester(func(c *ui.Context) { builds++; a.view(c) }, 1180, 800)
+		tt := ui.NewTester(func() { builds++; a.view() }, 1180, 800)
 		tt.Frame()
 		watchRest(t, "the home screen", tt, &builds)
 	})
 
 	t.Run("the scrolling column", func(t *testing.T) {
 		builds := 0
-		_, tt := newScrollWindowView(t, func(c *ui.Context, view func(*ui.Context)) { builds++; view(c) })
+		_, tt := newScrollWindowView(t, func(view func()) { builds++; view() })
 		tt.Frame()
 		watchRest(t, "the scrolling column", tt, &builds)
 	})
@@ -78,7 +77,7 @@ func TestRestingWindowDrawsNoFrames(t *testing.T) {
 	t.Run("the scrolling column, bar put away", func(t *testing.T) {
 		var a *app
 		builds := 0
-		a, tt := newScrollWindowView(t, func(c *ui.Context, view func(*ui.Context)) { builds++; view(c) })
+		a, tt := newScrollWindowView(t, func(view func()) { builds++; view() })
 		a.chromeAway = true
 		tt.Frame()
 		tt.Advance(500 * time.Millisecond) // the fade, and the frames that run it

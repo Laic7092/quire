@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/laix/quire/locales"
 	"github.com/laic7092/layx/render"
+	"github.com/laix/quire/locales"
 )
 
 func panelEntries() []Entry {
@@ -24,7 +24,7 @@ func panelEntries() []Entry {
 
 func TestPanelDrawsRows(t *testing.T) {
 	p := &Panel{Entries: panelEntries(), Selected: -1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 460)
+	tt := ui.NewTester(func() { p.View() }, 320, 460)
 	tt.Frame()
 
 	if !tt.HasText(locales.NoteCount(3)) {
@@ -42,7 +42,7 @@ func TestPanelDrawsRows(t *testing.T) {
 
 func TestPanelEmptyState(t *testing.T) {
 	p := &Panel{}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 320)
+	tt := ui.NewTester(func() { p.View() }, 320, 320)
 	tt.Frame()
 	if !tt.HasText(locales.EmptyNotes()) || !tt.HasText(locales.EmptyNotesHint()) {
 		t.Errorf("empty state is missing: %q", tt.Texts())
@@ -53,7 +53,7 @@ func TestPanelClickSelectsLoadsAndJumps(t *testing.T) {
 	var jumped []Entry
 	p := &Panel{Entries: panelEntries(), Selected: -1}
 	p.OnJump = func(e Entry) { jumped = append(jumped, e) }
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 460)
+	tt := ui.NewTester(func() { p.View() }, 320, 460)
 	tt.Frame()
 
 	if err := tt.Click("第一段被划住的文字。"); err != nil {
@@ -107,7 +107,7 @@ func TestPanelSavesAndDeletes(t *testing.T) {
 	p := &Panel{Entries: panelEntries(), Selected: -1}
 	p.OnSave = func(e Entry, comment string) { saved = e.ID + ":" + comment }
 	p.OnRemove = func(e Entry) { removed = e.ID }
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 360, 520)
+	tt := ui.NewTester(func() { p.View() }, 360, 520)
 	tt.Frame()
 
 	if !p.Select("a") {
@@ -139,7 +139,7 @@ func TestPanelSaveDisabledWithoutChange(t *testing.T) {
 	if !p.Select("b") {
 		t.Fatal("Select did not find note b")
 	}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 360, 520)
+	tt := ui.NewTester(func() { p.View() }, 360, 520)
 	tt.Frame()
 	if err := tt.Click(locales.NoteSave()); err != nil {
 		t.Fatal(err)

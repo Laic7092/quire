@@ -6,6 +6,7 @@ import (
 	"os"
 	"sync/atomic"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/laic7092/layx/raster"
@@ -129,15 +130,12 @@ func SetGlyphAtlasBudget(n int) {
 func GlyphAtlasBudget() int { return int(glyphAtlasBudget.Load()) }
 
 // glyphAtlas is the glyphs the painter has rasterized, packed into layers.
-// It belongs to one UIPainter and is used on the UI thread only; the coverage
-// it packs comes from the cache the window's painters share, which the worker
-// fills on another thread (see glyphcover.go).
+// It belongs to one UIPainter and is used on the UI thread only: the shape a
+// glyph shows at one size and device phase, cut to its ink and packed with the
+// others the column needs.
 type glyphAtlas struct {
 	layers []*glyphLayer
 	index  map[glyphKey]*glyphSlot
-	// covers is the shared cache of rasterized coverage: this thread's atlas is
-	// a packing of it, cut to the size the glyphs show at this frame's ratio.
-	covers *GlyphCovers
 	bytes  int
 	// raster reuses its path and buffers from one glyph to the next.
 	raster  raster.Coverage
@@ -198,7 +196,6 @@ func (u *UIPainter) atlas() *glyphAtlas {
 			u.glyphs.stats = &u.stats
 		}
 	}
-	u.glyphs.covers = u.coversOf()
 	return u.glyphs
 }
 
@@ -217,7 +214,7 @@ func (u *UIPainter) atlas() *glyphAtlas {
 //	outlines  2.75 ms (scale 1), 3.00 ms (scale 2)
 //	atlas     0.105 ms (scale 1), 0.117 ms (scale 2)
 //
-// and end to end through the software rasterizer, one frame of a glide of a
+// and end to end through the software rasterizer, one frame of a scroll of a
 // 1180×800 window: 5.2 ms painted from the outlines against 2.2 ms from the
 // atlas. The atlas is not a GPU's privilege; it is what text costs when the
 // geometry is paid once (see glyph_atlas.go).
@@ -239,12 +236,8 @@ type GlyphStats struct {
 	Rasters      int
 	// Flattens counts the runs turned into a ui.Path, which the atlas path
 	// never does: it is the work the atlas replaced.
-	Flattens int
-	Slots    int
-	// CoverHits counts the glyphs the coverage cache the painters share already
-	// held: the worker walked that part of the column first (see WarmTile), and
-	// what the frame did with the glyph was copy it.
-	CoverHits int
+	Flattens  int
+	Slots     int
 	Layers    int
 	Bytes     int
 	Uploads   int
@@ -274,7 +267,7 @@ func (u *UIPainter) drawGlyphsAtlas(run paint.GlyphRun, gf *glyphFace, upem floa
 	// sizes should not fill the atlas with near copies of the same glyph.
 	size := float32(math.Round(float64(run.Size)*2)) / 2
 	alpha := float32(run.Color.A) / 255 * u.fade
-	tint := ui.RGBA(run.Color.R, run.Color.G, run.Color.B, alpha)
+	tint := style.RGBA(run.Color.R, run.Color.G, run.Color.B, alpha)
 	if tint.A == 0 { // faded out: nothing of it would show
 		return
 	}
@@ -355,24 +348,27 @@ func (a *glyphAtlas) slot(gf *glyphFace, gid uint32, size, dpr float32, gx, gy f
 	return slot, ix, iy
 }
 
-// cover returns the rasterized coverage of one glyph: the one the cache the
-// painters share holds, or, when it is not there yet, the one this call
-// rasterizes and keeps there for the other thread (see glyphcover.go). A nil
-// cover means no room was left for the glyph's box.
+// cover returns the rasterized coverage of one glyph, cut to its ink. A nil
+// cover means the glyph has none, or no room was left for its box.
 func (a *glyphAtlas) cover(gf *glyphFace, gid uint32, key glyphKey, size, dpr float32, px, py int, upem float32, tone *raster.Tone, bold bool) *glyphCover {
-	if a.covers != nil {
-		if cv, ok := a.covers.take(key); ok {
-			if a.stats != nil {
-				a.stats.CoverHits++
-			}
-			return cv
-		}
+	return a.rasterize(gf, gid, size, dpr, px, py, upem, tone, bold)
+}
+
+// glyphCover is one glyph's coverage, trimmed to the pixels its ink reaches: w
+// by h bytes, and where they go from the glyph's device pixel origin. A cover
+// with no width is a glyph with no ink.
+type glyphCover struct {
+	w, h   int
+	kx, ky int
+	pix    []uint8
+}
+
+// bytes is the room a cover takes, its box and nothing else.
+func (cv *glyphCover) bytes() int {
+	if cv == nil {
+		return 0
 	}
-	cv := a.rasterize(gf, gid, size, dpr, px, py, upem, tone, bold)
-	if a.covers != nil {
-		a.covers.put(key, cv)
-	}
-	return cv
+	return cv.w * cv.h
 }
 
 // rasterize turns one glyph's outline into coverage at the phase px, py, in a

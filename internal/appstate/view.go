@@ -1,6 +1,7 @@
 package appstate
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laix/quire/internal/store"
 	"github.com/laix/quire/internal/widgets"
@@ -69,20 +70,20 @@ func (a *App) persistSidebar() {
 // own, so the panel draws no background and takes no part in the page's layout.
 // It is rebuilt from the App's fields every pass and keeps nothing but the
 // widgets' own state, so it is safe to call any number of times per frame.
-func (a *App) View(c *ui.Context) ui.Element {
-	col := ui.Column(c).Fill()
+func (a *App) View() ui.Element {
+	col := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	col.Children(func() {
 		switch a.Sidebar {
 		case SidebarToc:
-			a.Toc.View(c)
+			a.Toc.View()
 		case SidebarSearch:
-			a.Search.View(c)
+			a.Search.View()
 		case SidebarBookmarks:
-			a.Bookmarks.View(c)
+			a.Bookmarks.View()
 		case SidebarNotes:
-			a.Notes.View(c)
+			a.Notes.View()
 		default:
-			widgets.Empty(c, locales.EmptyPanel(), "")
+			widgets.Empty(locales.EmptyPanel(), "")
 		}
 	})
 	return col

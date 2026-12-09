@@ -3,7 +3,7 @@ package reader
 import (
 	"sync/atomic"
 
-	"github.com/egoist/mygo/ui"
+	s "github.com/egoist/mygo/style"
 	"github.com/laic7092/layx/render/paint"
 )
 
@@ -316,9 +316,9 @@ func Current() Palette {
 
 // UIColor converts a colour from the renderer's paint to the UI's, so the
 // chrome and the page come out of one palette.
-func UIColor(c paint.Color) ui.Color {
+func UIColor(c paint.Color) s.Color {
 	if c.A == 0xff {
-		return ui.RGB(c.R, c.G, c.B)
+		return s.RGB(c.R, c.G, c.B)
 	}
-	return ui.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	return s.RGBA(c.R, c.G, c.B, float32(c.A)/255)
 }

@@ -7,11 +7,11 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/laic7092/layx/render"
 	"github.com/laix/quire/internal/appstate"
 	"github.com/laix/quire/internal/book"
 	"github.com/laix/quire/internal/reader"
 	"github.com/laix/quire/locales"
-	"github.com/laic7092/layx/render"
 )
 
 // The view builds headlessly, as MyGo's tester draws frames without a window.
@@ -269,7 +269,7 @@ func TestMenuBarCommands(t *testing.T) {
 // the reader's bar so their glyphs sit on the toolbar's line, which means the
 // shell takes the header's height: a 32 DIP bar would ride above it.
 func TestTheShellIsTheReaderHeaderEverywhere(t *testing.T) {
-	o := windowOptions(func(*ui.Context) {}, "main")
+	o := windowOptions(func() {}, "main")
 	if o.TitleBarStyle != mygo.TitleBarHidden {
 		t.Errorf("TitleBarStyle = %v, want TitleBarHidden on every platform", o.TitleBarStyle)
 	}

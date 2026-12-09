@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/laic7092/layx/render"
 	"github.com/laix/quire/internal/book"
 	"github.com/laix/quire/internal/reader"
 	"github.com/laix/quire/internal/search"
 	"github.com/laix/quire/internal/store"
 	"github.com/laix/quire/locales"
-	"github.com/laic7092/layx/render"
 )
 
 func newStore(t *testing.T) *store.Store {
@@ -40,7 +40,7 @@ func TestShelfPanelOpensABook(t *testing.T) {
 	var opened string
 	a.Open = func(path string) { opened = path }
 
-	tt := ui.NewTester(func(c *ui.Context) { a.Shelf.View(c) }, 360, 600)
+	tt := ui.NewTester(func() { a.Shelf.View() }, 360, 600)
 	if !tt.HasText(locales.ShelfSearchLabel()) || !tt.HasText("阿Ｑ正傳") {
 		t.Fatalf("shelf did not build: %q", tt.Texts())
 	}
@@ -362,7 +362,7 @@ func TestTocAndSearchJump(t *testing.T) {
 	}
 
 	a.Show(SidebarToc)
-	tt := ui.NewTester(func(c *ui.Context) { a.View(c) }, 320, 500)
+	tt := ui.NewTester(func() { a.View() }, 320, 500)
 	if !tt.HasText(locales.TocCount(len(a.Toc.Entries))) || !tt.HasText(bk.Chapters[0].Title) {
 		t.Fatalf("toc did not build: %q", tt.Texts())
 	}
@@ -405,7 +405,7 @@ func TestPanelViewDrawsTheChosenPanel(t *testing.T) {
 	st := newStore(t)
 	a := New(st)
 	a.Show(SidebarToc)
-	tt := ui.NewTester(func(c *ui.Context) { a.View(c) }, 320, 500)
+	tt := ui.NewTester(func() { a.View() }, 320, 500)
 	tt.Frame()
 	tt.Frame()
 	if a.Sidebar != SidebarToc {
@@ -439,7 +439,7 @@ func TestBookmarksAndNotesPanels(t *testing.T) {
 		if got := a.Title(); got != tc.title {
 			t.Errorf("title of %q = %q, want %q", tc.side, got, tc.title)
 		}
-		tt := ui.NewTester(func(c *ui.Context) { a.View(c) }, 300, 500)
+		tt := ui.NewTester(func() { a.View() }, 300, 500)
 		if !tt.HasText(tc.empty) {
 			t.Errorf("%s panel: %q", tc.side, tt.Texts())
 		}

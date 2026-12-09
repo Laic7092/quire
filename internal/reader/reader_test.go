@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/laix/quire/internal/book"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
+	"github.com/laix/quire/internal/book"
 )
 
 func testBookAndFont(t *testing.T) (*book.Book, *Fonts) {
@@ -116,15 +117,15 @@ func TestUIPainterInTester(t *testing.T) {
 	if page == nil {
 		t.Fatal("no page 0")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			up := NewUIPainter(nil, fonts)
 			up.DrawPage(p, page, r)
 		})
 	}, 400, 560)
 	tt.Frame()
 	tt.Frame()
-	if tt.FramePending() {
+	if tt.FrameRequested() {
 		t.Log("the still page keeps asking for frames")
 	}
 }
@@ -181,8 +182,8 @@ func TestUIPainterDrawsImages(t *testing.T) {
 	if up.SetImage(imageID+1, []byte("not an image")) {
 		t.Error("garbage decoded as an image")
 	}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 			up.DrawPage(p, page, r)
 		})
 	}, 400, 400)
@@ -199,9 +200,9 @@ func TestUIPainterFade(t *testing.T) {
 	shot := func(fade float32) uint8 {
 		t.Helper()
 		up := NewUIPainter(nil, nil)
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.RGB(paper, paper, paper)).Children(func() {
-				ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		tt := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(paper, paper, paper))).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 					up.P = p
 					up.SetFade(fade)
 					up.FillRect(paint.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H},
@@ -417,9 +418,9 @@ func TestUIPainterFadeNaNIsOpaque(t *testing.T) {
 	testerShot := func(fade float32) uint8 {
 		t.Helper()
 		up := NewUIPainter(nil, nil)
-		tt := ui.NewTester(func(c *ui.Context) {
-			ui.Box(c).Fill().Background(ui.RGB(paper, paper, paper)).Children(func() {
-				ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		tt := ui.NewTester(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.RGB(paper, paper, paper))).Children(func() {
+				ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 					up.P = p
 					up.SetFade(fade)
 					up.FillRect(paint.Rect{X: r.X, Y: r.Y, Width: r.W, Height: r.H}, paint.Color{A: 0xff})

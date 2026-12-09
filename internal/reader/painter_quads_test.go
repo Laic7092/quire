@@ -5,6 +5,7 @@ import (
 	"image"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -44,8 +45,8 @@ func selectionQuads(t *testing.T) (*render.Layout, *render.Page, []render.Select
 // once the text is down.
 func paintMarks(t *testing.T, w, h int, fn func(p *ui.Painter)) *image.RGBA {
 	t.Helper()
-	return ui.Render(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(ui.RGB(0xff, 0xff, 0xff)).Draw(func(p *ui.Painter, r ui.Rect) {
+	return ui.Render(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0xff, 0xff, 0xff))).Draw(func(p *ui.Painter, r ui.Rect) {
 			fn(p)
 		})
 	}, w, h, 1)

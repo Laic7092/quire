@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uimobile "github.com/egoist/mygo/ui/mobile"
 	"github.com/laix/quire/internal/appstate"
@@ -71,26 +72,26 @@ const (
 
 // compact reports that this window is a phone's screen, where the library and
 // the reading bars take the phone's shape.
-func (a *app) compact(c *ui.Context) bool {
-	if !a.phone {
+func (a *app) compact() bool {
+	if !a.phone || a.size == nil {
 		return false
 	}
-	w, h := c.Size()
-	return w > 0 && h > 0 && (w < phoneMaxWidth || h < phoneMaxHeight)
+	sz := a.size.Get()
+	return sz.Width > 0 && sz.Height > 0 && (sz.Width < phoneMaxWidth || sz.Height < phoneMaxHeight)
 }
 
 // barRoom is the reading bar's height: a phone's 44 DIPs, or the desktop bar
 // that leaves the system's window buttons their room.
-func (a *app) barRoom(c *ui.Context) float32 {
-	if a.compact(c) {
+func (a *app) barRoom() float32 {
+	if a.compact() {
 		return mobileHeaderHeight
 	}
-	return barHeight(c)
+	return barHeight()
 }
 
 // footerRoom is the tools' height at the foot of the page.
-func (a *app) footerRoom(c *ui.Context) float32 {
-	if a.compact(c) {
+func (a *app) footerRoom() float32 {
+	if a.compact() {
 		return mobileFooterHeight
 	}
 	return footerHeight
@@ -127,26 +128,27 @@ func (a *app) syncPhoneChrome(t *ui.Theme) {
 // the middle, and the destinations at the foot, as every app on the system
 // looks. The Mac source list is gone; what it held that a phone needs is under
 // Sources, and its filters are the bar's other destinations.
-func (a *app) mobileLibrary(c *ui.Context, t *ui.Theme) {
-	m := phoneMetricsFor(widthOf(c))
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
-		a.mobileTopBar(c, t)
+func (a *app) mobileLibrary(t *ui.Theme) {
+	m := phoneMetricsFor(widthOf())
+	// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(t.Background)).Children(func() {
+		a.mobileTopBar(t)
 		switch a.libTab {
 		case mobileTabSources:
-			a.mobileSources(c, t)
+			a.mobileSources(t)
 		case mobileTabSearch:
-			a.mobileSearchScreen(c, t, m)
+			a.mobileSearchScreen(t, m)
 		default:
-			a.mobileShelf(c, t, m)
+			a.mobileShelf(t, m)
 		}
-		a.mobileTabs(c, t)
+		a.mobileTabs(t)
 	})
 }
 
 // widthOf is the window's width, or 0 before it is measured.
-func widthOf(c *ui.Context) float32 {
-	w, _ := c.Size()
-	return w
+func widthOf() float32 {
+	c := ui.Current()
+	return c.Size().Get().Width
 }
 
 // mobileTabTitle is the name of a destination, as the large title says it. The
@@ -168,36 +170,43 @@ func (a *app) mobileTabTitle(tab int) string {
 // shape drawn by the app, so a desktop build with the phone layout sees the
 // same thing. Search is a destination of its own in the tab bar, so the bar
 // has no trailing button.
-func (a *app) mobileTopBar(c *ui.Context, t *ui.Theme) {
-	uimobile.TopBar(c, uimobile.TopBarOptions{Title: a.mobileTabTitle(a.libTab), Large: true})
+func (a *app) mobileTopBar(t *ui.Theme) {
+	uimobile.TopBar(uimobile.TopBarOptions{Title: a.mobileTabTitle(a.libTab), Large: true})
 }
 
 // mobileSearchScreen is the search destination: the shelf's own field at the
 // head and the books it matches under it. Only the shelf is searched: the
 // shops are another destination and need the network.
-func (a *app) mobileSearchScreen(c *ui.Context, t *ui.Theme, m homeMetrics) {
-	ui.Row(c).FillWidth().Padding(0, mobilePadding, 10, mobilePadding).Children(func() {
-		field := ui.SearchField(c, &a.libQuery).Label(locales.LibrarySearchLabel()).
-			Placeholder(locales.LibrarySearchPlaceholder()).FillWidth()
+func (a *app) mobileSearchScreen(t *ui.Theme, m homeMetrics) {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(0, mobilePadding, 10, mobilePadding)).Children(func() {
+		query := a.libQuerySignal()
+		field := ui.SearchField(query)
+		field.OnFocus(func(on bool) {
+			if on {
+				a.focusPage = false
+			}
+		})
+		field.OnChange(func() { a.libQuery = query.Get() })
+		field.Placeholder(locales.LibrarySearchPlaceholder()).Label(locales.LibrarySearchLabel())
 		if a.searchFocus {
 			// The tab was just chosen: the field takes the keys and the keyboard
 			// comes up, once, so a tap on the field later still puts it away.
 			a.searchFocus = false
-			field.Focus()
 		}
+		field.AutoFocus()
+		field.Style(s.Width(s.Fill))
 	})
 	query := strings.TrimSpace(a.libQuery)
 	if query == "" {
-		ui.Column(c).Grow(1).Center().Padding(32).Children(func() {
-			ui.Text(c, locales.LibrarySearchHint()).FontSize(13).
-				TextColor(t.TextMuted).TextAlign(ui.Center).MaxWidth(280)
+		ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(32)).Children(func() {
+			ui.Text(locales.LibrarySearchHint()).Style(s.FontSize(13), s.TextColor(t.TextMuted), s.TextAlign(s.Center), s.MaxWidth(280))
 		})
 		return
 	}
 	entries := a.filteredShelf(3, a.libQuery)
-	ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Children(func() {
-		ui.Column(c).FillWidth().Padding(0, 0, 28, 0).Children(func() {
-			a.mobileShelfGrid(c, t, m, "", locales.LibraryCount(len(entries)), entries, 0)
+	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 28, 0)).Children(func() {
+			a.mobileShelfGrid(t, m, "", locales.LibraryCount(len(entries)), entries, 0)
 		})
 	})
 }
@@ -205,39 +214,47 @@ func (a *app) mobileSearchScreen(c *ui.Context, t *ui.Theme, m homeMetrics) {
 // mobileShelf is the middle of the phone: home, which is what is being read
 // and the year's goals, or the library, which is the whole shelf with its
 // filters. A filter is not a destination of its own: it narrows the library.
-func (a *app) mobileShelf(c *ui.Context, t *ui.Theme, m homeMetrics) {
+func (a *app) mobileShelf(t *ui.Theme, m homeMetrics) {
 	home := a.libTab == mobileTabHome
 	filter := a.libFilter
 	if home {
 		filter = 0
 	}
 	entries := a.filteredShelf(filter, "")
-	ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Background(t.Background).Children(func() {
-		ui.Column(c).FillWidth().Padding(0, 0, 28, 0).Children(func() {
+	// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(t.Background)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 28, 0)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.status != "" && a.failed {
-				ui.Column(c).FillWidth().Padding(4, m.padding, 0, m.padding).Children(func() {
-					ui.Text(c, a.status).FontSize(12).TextColor(t.Danger)
+				// TODO(mygo 1.0): .Padding(m.padding) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Column().Style(s.Width(s.Fill), s.Padding(4, m.padding, 0, m.padding)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(t.Danger) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(a.status).Style(s.FontSize(12), s.TextColor(t.Danger))
 				})
 			}
 			if a.pan == nil || a.pan.Library == nil || len(a.pan.Library.Entries) == 0 {
-				a.homeEmpty(c, t, m)
+				a.homeEmpty(t, m)
 				return
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if home {
 				if recent := a.byLastRead(a.inProgress(entries)); len(recent) > 0 {
-					a.shelfBand(c, t, m, 0, m.firstGap, locales.ContinueReading(),
-						locales.BooksInProgress(len(recent)), recent)
+					a.shelfBand(t, m, 0, func() float32 { return m.firstGap },
+						follow(a, locales.ContinueReading),
+						follow(a, func() string { return locales.BooksInProgress(len(recent)) }),
+						follow(a, func() []library.Entry { return recent }))
 				} else {
-					ui.Column(c).FillWidth().Padding(m.firstGap, m.padding, 0, m.padding).Children(func() {
-						ui.Text(c, locales.HomeNothingInProgress()).FontSize(13).
-							TextColor(t.TextMuted)
+					// TODO(mygo 1.0): .Padding(m.firstGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Column().Style(s.Width(s.Fill), s.Padding(m.firstGap, m.padding, 0, m.padding)).Children(func() {
+						// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(locales.HomeNothingInProgress()).Style(s.FontSize(13), s.TextColor(t.TextMuted))
 					})
 				}
-				a.goalsSection(c, t, m)
+				a.goalsSection(t, m)
 				return
 			}
-			a.mobileFilterRow(c, t, m)
-			a.mobileShelfGrid(c, t, m, "", locales.LibraryCount(len(entries)), entries, 0)
+			a.mobileFilterRow(t, m)
+			a.mobileShelfGrid(t, m, "", locales.LibraryCount(len(entries)), entries, 0)
 		})
 	})
 }
@@ -245,39 +262,34 @@ func (a *app) mobileShelf(c *ui.Context, t *ui.Theme, m homeMetrics) {
 // mobileFilterRow is the library's own row: which books to show, and the order
 // to show them in. Both are always on screen, as a finger has no hover to bring
 // them out with.
-func (a *app) mobileFilterRow(c *ui.Context, t *ui.Theme, m homeMetrics) {
+func (a *app) mobileFilterRow(t *ui.Theme, m homeMetrics) {
 	pal := a.chrome
-	ui.Row(c).FillWidth().Padding(6, m.padding, 0, m.padding).Gap(8).
-		AlignItems(ui.Center).Children(func() {
+	// TODO(mygo 1.0): .Padding(m.padding) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(s.Width(s.Fill), s.Padding(6, m.padding, 0, m.padding), s.Gap(8), s.Align(s.Center)).Children(func() {
 		for _, f := range []struct {
 			filter int
 			label  string
 		}{{3, locales.SidebarAll()}, {1, locales.SidebarReading()}, {2, locales.SidebarFinished()}} {
 			f := f
 			chosen := a.libFilter == f.filter
-			chip := ui.Box(c).Height(32).Padding(0, 14).Radius(16).Center().
-				Cursor(ui.CursorPointer).Label(f.label)
+			bg := t.SurfaceHover
 			ink := t.TextMuted
 			if chosen {
-				chip.Background(reader.UIColor(pal.Accent))
+				bg = reader.UIColor(pal.Accent)
 				ink = reader.UIColor(pal.OnAccent)
-			} else {
-				chip.Background(t.SurfaceHover)
 			}
+			chip := ui.Box().Style(s.Height(32), s.Padding(0, 14), s.Radius(16), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(bg)).Label(f.label)
 			chip.OnClick(func() { a.libFilter = f.filter })
 			chip.Children(func() {
-				ui.Text(c, f.label).FontSize(13).FontWeight(600).TextColor(ink)
+				ui.Text(f.label).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(ink))
 			})
 		}
-		ui.Spacer(c)
-		sort := ui.Box(c).Size(36, 36).Radius(10).Center().
-			Cursor(ui.CursorPointer).Label(locales.Sort()).Tooltip(locales.SortTip())
-		if sort.Hovered() {
-			sort.Background(t.SurfaceHover)
-		}
+		ui.Spacer()
+		sort := ui.Box().Style(s.Width(36), s.Height(36), s.Radius(10), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(t.SurfaceHover))).Label(locales.Sort()).Tooltip(locales.SortTip())
 		sort.OnClick(func() { a.sortByTitle = !a.sortByTitle })
 		sort.Children(func() {
-			ui.Icon(c, icons.Sort).Size(18, 18).TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(icons.Sort).Style(s.Width(18), s.Height(18), s.TextColor(t.TextMuted))
 		})
 	})
 }
@@ -285,19 +297,23 @@ func (a *app) mobileFilterRow(c *ui.Context, t *ui.Theme, m homeMetrics) {
 // mobileShelfGrid is one band of the shelf as a grid of covers, as the system's
 // library shows a shelf: a heading, the count under it, and the books row by
 // row.
-func (a *app) mobileShelfGrid(c *ui.Context, t *ui.Theme, m homeMetrics, title, caption string, entries []library.Entry, top float32) {
-	ui.Column(c).FillWidth().Padding(top, m.padding, 0, m.padding).Children(func() {
+func (a *app) mobileShelfGrid(t *ui.Theme, m homeMetrics, title, caption string, entries []library.Entry, top float32) {
+	// TODO(mygo 1.0): .Padding(m.padding) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(s.Width(s.Fill), s.Padding(top, m.padding, 0, m.padding)).Children(func() {
 		if title != "" {
-			ui.Text(c, title).FontSize(20).FontWeight(700).TextColor(t.Text)
+			// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(s.FontSize(20), s.FontWeight(700), s.TextColor(t.Text))
 		}
 		if caption != "" {
-			ui.Text(c, caption).FontSize(12).TextColor(t.TextMuted).SingleLine().
-				Padding(2, 0, 0, 0)
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(caption).Style(s.FontSize(12), s.TextColor(t.TextMuted), s.SingleLine(true), s.Padding(2, 0, 0, 0))
 		}
-		ui.Grid(c).FillWidth().Columns(m.cols).Gap(m.coverGap).Padding(14, 0, 0, 0).
+		// TODO(mygo 1.0): .Columns(m.cols) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Columns(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Gap(m.coverGap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Columns(s.Repeat(m.cols, s.Fr(1))), s.Gap(m.coverGap), s.Padding(14, 0, 0, 0)).
 			Children(func() {
 				for _, e := range entries {
-					a.bookCover(c, t, m, e)
+					a.bookCover(t, m, e)
 				}
 			})
 	})
@@ -305,24 +321,25 @@ func (a *app) mobileShelfGrid(c *ui.Context, t *ui.Theme, m homeMetrics, title, 
 
 // mobileSources is what the Mac's source list holds, as the rows of a phone's
 // settings-like screen: the way in, and the shops.
-func (a *app) mobileSources(c *ui.Context, t *ui.Theme) {
-	ui.Scroll(c).Grow(1).MinWidth(0).FillHeight().Background(t.Background).Children(func() {
-		ui.Column(c).FillWidth().Padding(8, 0, 28, 0).Gap(22).Children(func() {
-			uimobile.Section(c, locales.SidebarLibraryHeading(), func() {
-				a.mobileRow(c, t, icons.FilePlus, locales.MenuOpen(), a.chooseFile)
+func (a *app) mobileSources(t *ui.Theme) {
+	// TODO(mygo 1.0): .Background(t.Background) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Background(t.Background)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(8, 0, 28, 0), s.Gap(22)).Children(func() {
+			uimobile.Section(locales.SidebarLibraryHeading(), func() {
+				a.mobileRow(t, icons.FilePlus, locales.MenuOpen(), a.chooseFile)
 				// The system's picker on a phone hands the app files, not a
 				// folder to scan: the desk keeps the folder, and the shop rows
 				// below take its place here.
-				a.mobileRow(c, t, icons.Refresh, locales.SidebarRecent(), func() {
+				a.mobileRow(t, icons.Refresh, locales.SidebarRecent(), func() {
 					if a.pan != nil {
 						a.pan.ReloadShelf()
 					}
 				})
 			})
-			uimobile.Section(c, locales.SidebarSources(), func() {
+			uimobile.Section(locales.SidebarSources(), func() {
 				for _, id := range knownSourceIDs {
 					id := id
-					a.mobileRow(c, t, sourceSheetIcon(id), sourceName(a, id), func() {
+					a.mobileRow(t, sourceSheetIcon(id), sourceName(a, id), func() {
 						if a.find == nil {
 							a.find = &sourceSheet{}
 						}
@@ -335,17 +352,15 @@ func (a *app) mobileSources(c *ui.Context, t *ui.Theme) {
 }
 
 // mobileRow is one row of the sources screen, with the press a finger expects.
-func (a *app) mobileRow(c *ui.Context, t *ui.Theme, icon *ui.SVG, label string, onClick func()) {
-	row := uimobile.ListRow(c, uimobile.RowOptions{
+func (a *app) mobileRow(t *ui.Theme, icon *ui.SVG, label string, onClick func()) {
+	row := uimobile.ListRow(uimobile.RowOptions{
 		Title: label,
 		Leading: func() {
-			ui.Icon(c, icon).Size(20, 20).TextColor(t.TextMuted)
+			ui.Icon(icon).Style(s.Width(20), s.Height(20), s.TextColor(t.TextMuted))
 		},
 		Disclosure: true,
 	})
-	if row.Clicked() {
-		onClick()
-	}
+	row.OnClick(onClick)
 }
 
 // The library's destinations on a phone: what to read next, the whole shelf,
@@ -375,19 +390,23 @@ func mobileTabItems() []mobileTab {
 
 // mobileTabs is the bar of destinations across the foot of the library, drawn
 // down to the screen's edge under the system's own bar.
-func (a *app) mobileTabs(c *ui.Context, t *ui.Theme) {
-	_, _, bottom, _ := c.SafeArea()
+func (a *app) mobileTabs(t *ui.Theme) {
+	c := ui.Current()
+	bottom := c.SafeArea().Get().Bottom
 	if bottom > mobileKeyboard {
 		// The keyboard covers the bar, as it covers the system's own.
 		return
 	}
-	bar := ui.Column(c).FillWidth().Shrink(0).Background(t.Surface).
-		Padding(0, 0, bottom, 0).Margin(0, 0, -bottom, 0)
+	// TODO(mygo 1.0): .Background(t.Surface) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(-bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Background(t.Surface), s.Padding(0, 0, bottom, 0), s.Margin(0, 0, -bottom, 0))
 	bar.Children(func() {
-		ui.Box(c).FillWidth().Height(0.5).Background(t.Border)
-		ui.Row(c).FillWidth().Height(mobileTabHeight).Children(func() {
+		// TODO(mygo 1.0): .Background(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(s.Fill), s.Height(0.5), s.Background(t.Border))
+		ui.Row().Style(s.Width(s.Fill), s.Height(mobileTabHeight)).Children(func() {
 			for i, tab := range mobileTabItems() {
-				a.mobileTab(c, t, i, tab)
+				a.mobileTab(t, i, tab)
 			}
 		})
 	})
@@ -395,14 +414,13 @@ func (a *app) mobileTabs(c *ui.Context, t *ui.Theme) {
 
 // mobileTab is one destination: its glyph and name in the accent while it is
 // where the library is, and in the muted ink when it is not.
-func (a *app) mobileTab(c *ui.Context, t *ui.Theme, i int, tab mobileTab) {
+func (a *app) mobileTab(t *ui.Theme, i int, tab mobileTab) {
 	on := a.libTab == i
 	ink := t.TextMuted
 	if on {
 		ink = t.Accent
 	}
-	item := ui.Column(c).Key(i).Grow(1).Basis(0).FillHeight().Center().Gap(2).
-		Cursor(ui.CursorPointer).Label(tab.label).Role(ui.RoleTab).Checked(on)
+	item := ui.Column().Key(i).Style(s.Grow(1), s.Basis(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(2), s.Cursor(s.CursorPointer)).Label(tab.label).Role(ui.RoleTab).Checked(on)
 	item.OnClick(func() {
 		if a.libTab == i {
 			return
@@ -419,28 +437,29 @@ func (a *app) mobileTab(c *ui.Context, t *ui.Theme, i int, tab mobileTab) {
 			// The tab is a search screen: the field takes the keyboard as it opens.
 			a.searchFocus = true
 		}
-		a.goalsOpen = false
+		a.setOpen(&a.goalsOpen, false)
 	})
 	item.Children(func() {
-		ui.Icon(c, tab.icon).Size(23, 23).TextColor(ink)
-		ui.Text(c, tab.label).FontSize(10).TextColor(ink).NoWrap()
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(tab.icon).Style(s.Width(23), s.Height(23), s.TextColor(ink))
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(tab.label).Style(s.FontSize(10), s.TextColor(ink), s.NoWrap(true))
 	})
 }
 
 // mobileHeader is the reading bar on a phone: back at the start, the book's
 // name in the middle, and the display settings and the ribbon at the end. The
 // panels and search moved to the foot, where a thumb reaches them.
-func (a *app) mobileHeader(c *ui.Context, t *ui.Theme) {
+func (a *app) mobileHeader(t *ui.Theme) {
 	// The paper is under it: the column slides beneath this bar, so it is a
 	// layer of its own and not a band the text keeps clear of.
-	row := ui.Row(c).Absolute().Left(0).Right(0).Top(0).Height(mobileHeaderHeight).
-		Padding(0, 4).AlignItems(ui.Center).Background(a.paperColor())
-	row.AnimatePose(chromePose(a.chromeTarget()), ui.Animation{Duration: chromeFade})
+	// TODO(mygo 1.0): .Background(a.paperColor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	row := ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Top(0), s.Height(mobileHeaderHeight), s.Padding(0, 4), s.Align(s.Center), s.Background(a.paperColor()))
+	row.Style(s.Pose(chromePose(a.chromeTarget())))
 	row.Children(func() {
-		a.mobilePaperButton(c, icons.ChevronLeft, locales.BackToLibrary(), a.leaveBook)
-		ui.Spacer(c)
-		name := ui.Box(c).Absolute().Left(mobileCell).Right(mobileCell + 4).Top(0).Bottom(0).
-			Center().PassThrough()
+		a.mobilePaperButton(icons.ChevronLeft, locales.BackToLibrary(), a.leaveBook)
+		ui.Spacer()
+		name := ui.Box().Style(s.Position(s.Absolute), s.Left(mobileCell), s.Right(mobileCell+4), s.Top(0), s.Bottom(0), s.Align(s.Center), s.Justify(s.Center)).PassThrough(true)
 		name.Children(func() {
 			if a.book == nil {
 				return
@@ -448,48 +467,44 @@ func (a *app) mobileHeader(c *ui.Context, t *ui.Theme) {
 			// The name and what is left of the chapter: the second line is the
 			// figure the desk keeps at the foot, and the bar is where a phone has
 			// room for it without covering the page.
-			ui.Column(c).Gap(0).Center().Children(func() {
-				ui.Text(c, a.book.Title).FontSize(15).FontWeight(600).
-					TextColor(t.Text).SingleLine().Ellipsis("…")
+			ui.Column().Style(s.Gap(0), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(a.book.Title).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(t.Text), s.SingleLine(true), s.Ellipsis("…"))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if left := a.chapterPagesLeft(); left != "" {
-					ui.Text(c, left).FontSize(10).TextColor(t.TextMuted).SingleLine()
+					// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(left).Style(s.FontSize(10), s.TextColor(t.TextMuted), s.SingleLine(true))
 				}
 			})
 		})
 		var aa ui.Element
-		aa = a.mobilePaperTextButton(c, "Aa", locales.ThemesSettings(), func() {
-			a.aaOpen = !a.aaOpen
+		aa = a.mobilePaperTextButton("Aa", locales.ThemesSettings(), func() {
+			a.setOpen(&a.aaOpen, !a.aaOpen)
 			a.syncSettingsFields()
 		})
-		a.settingsPanel(c, aa)
+		a.settingsPanel(aa)
 	})
 }
 
 // mobilePaperButton is one target on the paper's bar: 44 DIPs, with the wash a
 // pressed control takes.
-func (a *app) mobilePaperButton(c *ui.Context, icon *ui.SVG, label string, onClick func()) ui.Element {
+func (a *app) mobilePaperButton(icon *ui.SVG, label string, onClick func()) ui.Element {
 	pal := a.chrome
-	b := ui.Box(c).Size(mobileCell, mobileCell).Radius(mobileCell / 2).Center().
-		Cursor(ui.CursorPointer).Label(label).KeepFocus().OnClick(onClick)
-	if b.Hovered() {
-		b.Background(reader.UIColor(pal.Hover))
-	}
+	b := ui.Box().Style(s.Width(mobileCell), s.Height(mobileCell), s.Radius(mobileCell/2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(reader.UIColor(pal.Hover)))).Label(label).KeepFocus().OnClick(onClick)
 	b.Children(func() {
-		ui.Icon(c, icon).Size(22, 22).TextColor(reader.UIColor(pal.OnToolbar))
+		// TODO(mygo 1.0): .TextColor(reader.UIColor(pal.OnToolbar)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(s.Width(22), s.Height(22), s.TextColor(reader.UIColor(pal.OnToolbar)))
 	})
 	return b
 }
 
 // mobilePaperTextButton is the Aa target, which is its own label.
-func (a *app) mobilePaperTextButton(c *ui.Context, text, label string, onClick func()) ui.Element {
+func (a *app) mobilePaperTextButton(text, label string, onClick func()) ui.Element {
 	pal := a.chrome
-	b := ui.Box(c).Size(mobileCell, mobileCell).Radius(mobileCell / 2).Center().
-		Cursor(ui.CursorPointer).Label(label).KeepFocus().Tooltip(label).OnClick(onClick)
-	if b.Hovered() {
-		b.Background(reader.UIColor(pal.Hover))
-	}
+	b := ui.Box().Style(s.Width(mobileCell), s.Height(mobileCell), s.Radius(mobileCell/2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(reader.UIColor(pal.Hover)))).Label(label).KeepFocus().Tooltip(label).OnClick(onClick)
 	b.Children(func() {
-		ui.Text(c, text).FontSize(18).FontWeight(600).TextColor(reader.UIColor(pal.OnToolbar))
+		// TODO(mygo 1.0): .TextColor(reader.UIColor(pal.OnToolbar)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(text).Style(s.FontSize(18), s.FontWeight(600), s.TextColor(reader.UIColor(pal.OnToolbar)))
 	})
 	return b
 }
@@ -498,18 +513,18 @@ func (a *app) mobilePaperTextButton(c *ui.Context, text, label string, onClick f
 // contents, search, the ribbon and the notes — and the book's progress under
 // them. The page and what is left of the chapter are not a band of it: they
 // float over the paper above the tools (see mobilePageLabels).
-func (a *app) mobileFolio(c *ui.Context, t *ui.Theme) {
+func (a *app) mobileFolio(t *ui.Theme) {
+	c := ui.Current()
 	pal := a.chrome
-	w, _ := c.Size()
-	bar := ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).Height(mobileFooterHeight).
-		Background(a.paperColor())
-	bar.AnimatePose(chromePose(a.chromeTarget()), ui.Animation{Duration: chromeFade})
+	w := c.Size().Get().Width
+	// TODO(mygo 1.0): .Background(a.paperColor()) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0), s.Height(mobileFooterHeight), s.Background(a.paperColor()), s.Pose(chromePose(a.chromeTarget())))
 	bar.Children(func() {
-		ui.Row(c).FillWidth().Height(mobileToolHeight).Children(func() {
-			a.mobileTool(c, icons.ListBullet, locales.PanelContents(), func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(mobileToolHeight)).Children(func() {
+			a.mobileTool(icons.ListBullet, locales.PanelContents(), func() {
 				a.togglePanel(appstate.SidebarToc)
 			}, a.pan != nil && a.pan.Sidebar == appstate.SidebarToc)
-			a.mobileTool(c, icons.Search, locales.Search(), func() {
+			a.mobileTool(icons.Search, locales.Search(), func() {
 				a.togglePanel(appstate.SidebarSearch)
 			}, a.pan != nil && a.pan.Sidebar == appstate.SidebarSearch)
 			on := a.bookmarkedAt()
@@ -517,34 +532,31 @@ func (a *app) mobileFolio(c *ui.Context, t *ui.Theme) {
 			if on {
 				label = locales.RemoveBookmark()
 			}
-			a.mobileTool(c, icons.Bookmark, label, a.toggleBookmark, on)
-			a.mobileTool(c, icons.NoteCard, locales.PanelNotes(), func() {
+			a.mobileTool(icons.Bookmark, label, a.toggleBookmark, on)
+			a.mobileTool(icons.NoteCard, locales.PanelNotes(), func() {
 				a.togglePanel(appstate.SidebarNotes)
 			}, a.pan != nil && a.pan.Sidebar == appstate.SidebarNotes)
 		})
-		ui.Box(c).FillWidth().Height(mobileScrubHeight).Children(func() {
-			knob := ui.Box(c).Width(19).Height(6).Radius(3).Background(reader.UIColor(pal.Muted))
+		ui.Box().Style(s.Width(s.Fill), s.Height(mobileScrubHeight)).Children(func() {
+			// TODO(mygo 1.0): .Background(reader.UIColor(pal.Muted)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p := float32(a.progress())
-			knob.Margin(1, 0, 0, 8+p*(w-16-19))
+			ui.Box().Style(s.Width(19), s.Height(6), s.Radius(3), s.Background(reader.UIColor(pal.Muted)), s.Margin(1, 0, 0, 8+p*(w-16-19)))
 		})
 	})
 }
 
 // mobileTool is one tool at the foot of the page, a quarter of its width and a
 // finger's height.
-func (a *app) mobileTool(c *ui.Context, icon *ui.SVG, label string, onClick func(), on bool) {
+func (a *app) mobileTool(icon *ui.SVG, label string, onClick func(), on bool) {
 	pal := a.chrome
 	ink := reader.UIColor(pal.Muted)
 	if on {
 		ink = reader.UIColor(pal.Accent)
 	}
-	b := ui.Box(c).Grow(1).Basis(0).FillHeight().Center().
-		Cursor(ui.CursorPointer).Label(label).OnClick(onClick)
-	if b.Hovered() {
-		b.Background(reader.UIColor(pal.Hover))
-	}
+	b := ui.Box().Style(s.Grow(1), s.Basis(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(reader.UIColor(pal.Hover)))).Label(label).OnClick(onClick)
 	b.Children(func() {
-		ui.Icon(c, icon).Size(22, 22).TextColor(ink)
+		// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(icon).Style(s.Width(22), s.Height(22), s.TextColor(ink))
 	})
 }
 
@@ -553,7 +565,7 @@ func (a *app) mobileTool(c *ui.Context, icon *ui.SVG, label string, onClick func
 // is left of the chapter is the bar's second line under the book's name (see
 // mobileHeader), which is where a phone has room for it without covering the
 // page.
-func (a *app) mobilePageLabels(c *ui.Context, t *ui.Theme) {
+func (a *app) mobilePageLabels(t *ui.Theme) {
 	if a.book == nil || a.layout == nil || a.showCover {
 		return
 	}
@@ -564,19 +576,17 @@ func (a *app) mobilePageLabels(c *ui.Context, t *ui.Theme) {
 	} else if msg := a.transientStatus(); msg != "" {
 		label = msg
 	}
-	bottom := ui.Box(c).Absolute().Left(0).Right(0).Bottom(mobileFooterHeight + 2).
-		Height(mobileLabelHeight).Center().PassThrough()
-	bottom.AnimatePose(chromePose(a.chromeTarget()), ui.Animation{Duration: chromeFade})
+	bottom := ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(mobileFooterHeight+2), s.Height(mobileLabelHeight), s.Align(s.Center), s.Justify(s.Center), s.Pose(chromePose(a.chromeTarget()))).PassThrough(true)
 	bottom.Children(func() {
-		ui.Text(c, label).FontSize(11).TextColor(muted).SingleLine()
+		// TODO(mygo 1.0): .TextColor(muted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(11), s.TextColor(muted), s.SingleLine(true))
 	})
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if a.nav.canBack() || a.nav.canForward() {
 		// The jumps stay at the foot's start, where a thumb that scrolls the page
 		// is not: they are a way back through the places the reader visited.
-		nav := ui.Row(c).Absolute().Left(0).Bottom(mobileFooterHeight+2).
-			Height(mobileLabelHeight).Padding(0, 8).AlignItems(ui.Center)
-		nav.AnimatePose(chromePose(a.chromeTarget()), ui.Animation{Duration: chromeFade})
-		nav.Children(func() { a.folioNav(c, t) })
+		nav := ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Bottom(mobileFooterHeight+2), s.Height(mobileLabelHeight), s.Padding(0, 8), s.Align(s.Center), s.Pose(chromePose(a.chromeTarget())))
+		nav.Children(func() { a.folioNav(t) })
 	}
 }
 
@@ -587,90 +597,81 @@ func (a *app) mobilePageLabels(c *ui.Context, t *ui.Theme) {
 // detents are the heights it rests at, as shares of the screen. Dragging it
 // down, a tap outside it, or back closes it, which sets *open to false: the
 // caller keeps its own state in step with that.
-func (a *app) mobileSheet(c *ui.Context, open *bool, title string, detents []float32, content func()) {
+func (a *app) mobileSheet(open *bool, title string, detents []float32, content func()) {
+	c := ui.Current()
 	t := c.Theme()
-	bg := t.Background
-	uimobile.Sheet(c, open, uimobile.SheetOptions{
+	uimobile.Sheet(boolFieldSignal(open), uimobile.SheetOptions{
 		Detents:    detents,
-		Background: &bg,
+		Background: s.Palette.Background,
 		Label:      title,
 	}, func() {
-		a.mobileSheetTitle(c, t, title, open)
-		content()
+		// A sheet is a layer of its own, not inside the window's view: it keeps
+		// its own presses mounted, as the dialogs do (see watchPress).
+		ui.Column().Style(s.Width(s.Fill), s.Grow(1)).ObserveInput(a.watchPress).Children(func() {
+			a.mobileSheetTitle(t, title, open)
+			content()
+		})
 	})
 }
 
 // mobileSheetTitle is the bar at the head of a sheet: the name in the middle,
 // the close control at the right, and a hairline under them.
-func (a *app) mobileSheetTitle(c *ui.Context, t *ui.Theme, title string, open *bool) {
-	ui.Row(c).FillWidth().Height(mobileSheetTitleHeight).Padding(0, 8).
-		AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Width(mobileCell)
-		ui.Text(c, title).FontSize(15).FontWeight(600).TextColor(t.Text).
-			Grow(1).Basis(0).TextAlign(ui.Center).SingleLine()
-		close := ui.Box(c).Size(mobileCell, mobileCell).Radius(mobileCell / 2).Center().
-			Cursor(ui.CursorPointer).Label(locales.Close())
-		if close.Hovered() {
-			close.Background(t.SurfaceHover)
-		}
-		close.OnClick(func() { *open = false })
+func (a *app) mobileSheetTitle(t *ui.Theme, title string, open *bool) {
+	ui.Row().Style(s.Width(s.Fill), s.Height(mobileSheetTitleHeight), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
+		ui.Box().Style(s.Width(mobileCell))
+		// TODO(mygo 1.0): .TextColor(t.Text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(title).Style(s.FontSize(15), s.FontWeight(600), s.TextColor(t.Text), s.Grow(1), s.Basis(0), s.TextAlign(s.Center), s.SingleLine(true))
+		close := ui.Box().Style(s.Width(mobileCell), s.Height(mobileCell), s.Radius(mobileCell/2), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Hover(s.Background(t.SurfaceHover))).Label(locales.Close())
+		close.OnClick(func() { boolFieldSignal(open).Set(false) })
 		close.Children(func() {
-			ui.Icon(c, icons.Close).Size(18, 18).TextColor(t.TextMuted)
+			// TODO(mygo 1.0): .TextColor(t.TextMuted) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(icons.Close).Style(s.Width(18), s.Height(18), s.TextColor(t.TextMuted))
 		})
 	})
-	ui.Box(c).FillWidth().Height(1).Background(t.Border)
+	// TODO(mygo 1.0): .Background(t.Border) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(t.Border))
 }
 
 // phoneToasts builds the window's notifications where a phone can see them:
 // above the bar at the foot of the screen — the tab bar, or the tools under a
 // page — and above an open sheet, which covers that place. The desk keeps the
 // theme's own viewport, which already sits at the foot.
-func (a *app) phoneToasts(c *ui.Context) {
-	if !a.compact(c) {
+func (a *app) phoneToasts() {
+	c := ui.Current()
+	if !a.compact() {
 		return
 	}
-	t := c.Theme()
-	fill, ink := t.Inverse, t.InverseText
+
+	fill, ink := s.Palette.Inverse, s.Palette.InverseText
 	if fill.A == 0 {
-		fill, ink = t.Text, t.Background
+		fill, ink = s.Palette.Text, s.Palette.Background
 	}
-	_, top, _, bottom := c.SafeArea()
-	ui.ToastViewportBase(c, func(viewport ui.Element, toasts []ui.Toast) {
-		viewport.Padding(0, mobilePadding).Gap(8).AlignItems(ui.Center)
+	insets := c.SafeArea().Get()
+	top, bottom := insets.Top, insets.Bottom
+	ui.ToastViewportBase(func(viewport ui.Element) {
+		viewport.Style(s.Padding(0, mobilePadding), s.Gap(8), s.Align(s.Center))
 		switch {
 		case a.sheetShowing():
-			// A sheet covers the foot of the screen, so its messages stand above
-			// it, clear of the status bar.
-			viewport.Justify(ui.Start).Padding(top+8, mobilePadding, 0, mobilePadding)
+			viewport.Style(s.Justify(s.Start), s.Padding(top+8, mobilePadding, 0, mobilePadding))
 		case a.book != nil:
-			// Above the page's own figure, so the two answers do not sit on top of
-			// one another.
-			viewport.Bottom(a.footerRoom(c) + mobileLabelHeight + 6)
+			viewport.Style(s.Bottom(a.footerRoom() + mobileLabelHeight + 6))
 		default:
-			viewport.Bottom(mobileTabHeight + bottom + 10)
+			viewport.Style(s.Bottom(mobileTabHeight + bottom + 10))
 		}
-		for _, ts := range toasts {
-			toast := ui.ToastBase(c, ts)
-			box := toast.Root.Row().AlignItems(ui.Center).Gap(8).
-				Padding(10, 16).Radius(10).MaxWidth(max(widthOf(c)-2*mobilePadding, 200)).
-				Background(fill).TextColor(ink)
-			box.Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.25))
-			box.Children(func() {
-				if ts.Description == "" {
-					ui.Text(c, ts.Title).FontSize(13).TextColor(ink)
-					return
-				}
-				ui.Column(c).Shrink(1).Gap(2).Children(func() {
-					ui.Text(c, ts.Title).FontSize(13).FontWeight(600).TextColor(ink)
-					ui.Text(c, ts.Description).FontSize(12).TextColor(ink.Alpha(0.75))
-				})
-			})
-			if left := toast.Left(); left > 0 {
-				// The next frame closes it: the engine only takes an expired toast
-				// out while building, so ask for the build that does.
-				c.After(left)
+	}, func(ts ui.ToastParts) {
+		box := ts.Root.Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8),
+			s.Padding(10, 16), s.Radius(10), s.MaxWidth(max(widthOf()-2*mobilePadding, 200)),
+			s.Background(fill), s.TextColor(ink), s.Shadow(s.BoxShadow{Y: 6, Blur: 20, Color: s.RGBA(0, 0, 0, 0.25)}))
+		box.Children(func() {
+			if ts.Description == "" {
+				ui.Text(ts.Title).Style(s.FontSize(13), s.TextColor(ink))
+				return
 			}
-		}
+			ui.Column().Style(s.Shrink(1), s.Gap(2)).Children(func() {
+				ui.Text(ts.Title).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(ink))
+				ui.Text(ts.Description).Style(s.FontSize(12), s.TextColor(ink.Alpha(0.75)))
+			})
+		})
 	})
 }
 
@@ -729,5 +730,6 @@ func (a *app) takesFinger(box ui.Element) {
 	}
 	// Asking where the pointer is is what marks the element as one that follows
 	// it (ui's flagTrackPointer); the position itself is of no use here.
-	box.PointerPosition()
+	// TODO(mygo 1.0): PointerPosition is gone: .OnPointerMove(func(x, y float32) { … }), or X and Y of .OnPointer's ui.PointerEvent
+	box.OnPointerMove(func(x, y float32) {})
 }

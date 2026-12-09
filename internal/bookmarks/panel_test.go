@@ -20,7 +20,7 @@ func panelEntries() []Entry {
 
 func TestPanelDrawsRows(t *testing.T) {
 	p := &Panel{Entries: panelEntries(), Selected: 1}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { p.View() }, 320, 420)
 	tt.Frame()
 
 	if !tt.HasText(locales.BookmarkCount(3)) {
@@ -38,7 +38,7 @@ func TestPanelDrawsRows(t *testing.T) {
 
 func TestPanelEmptyState(t *testing.T) {
 	p := &Panel{}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 320)
+	tt := ui.NewTester(func() { p.View() }, 320, 320)
 	tt.Frame()
 	if !tt.HasText(locales.EmptyBookmarks()) || !tt.HasText(locales.EmptyBookmarksHint()) {
 		t.Errorf("empty state is missing: %q", tt.Texts())
@@ -48,7 +48,7 @@ func TestPanelEmptyState(t *testing.T) {
 func TestPanelJumpOnClick(t *testing.T) {
 	var jumped []Entry
 	p := &Panel{Entries: panelEntries(), Selected: -1, OnJump: func(e Entry) { jumped = append(jumped, e) }}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { p.View() }, 320, 420)
 	tt.Frame()
 
 	if err := tt.Click("第一章 初见"); err != nil {
@@ -77,7 +77,7 @@ func TestPanelAddAndRemove(t *testing.T) {
 	p := &Panel{Entries: entries, Selected: 0}
 	p.OnAdd = func() { added++ }
 	p.OnRemove = func(e Entry) { removed = e.ID }
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { p.View() }, 320, 420)
 	tt.Frame()
 
 	if err := tt.Click(locales.AddBookmark()); err != nil {
@@ -101,7 +101,7 @@ func TestPanelAddAndRemove(t *testing.T) {
 func TestPanelAddDisabledAtCurrent(t *testing.T) {
 	added := 0
 	p := &Panel{Entries: panelEntries(), Selected: -1, OnAdd: func() { added++ }}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { p.View() }, 320, 420)
 	tt.Frame()
 	if err := tt.Click(locales.AddBookmark()); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func TestPanelRemoveShrinksRowsAfterBuild(t *testing.T) {
 			}
 		}
 	}
-	tt := ui.NewTester(func(c *ui.Context) { p.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { p.View() }, 320, 420)
 	tt.Frame()
 	if err := tt.Click(locales.DeleteBookmark()); err != nil {
 		t.Fatal(err)

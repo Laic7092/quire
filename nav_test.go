@@ -16,7 +16,7 @@ func clickFolioNav(t *testing.T, tt *ui.Tester, label string) {
 	if !ok {
 		t.Fatalf("the folio has no %q: %q", label, tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 }
 
@@ -156,7 +156,7 @@ func TestTheJumpsTrailWorksWhileScrolling(t *testing.T) {
 	if !ok {
 		t.Fatalf("the folio has no back chevron: %q", tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	if a.scrollY != 0 {
 		t.Errorf("back left the column at %.0f, want the top", a.scrollY)

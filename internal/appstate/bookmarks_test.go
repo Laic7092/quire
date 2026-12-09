@@ -347,7 +347,7 @@ func TestDeleteControlRemovesTheBookmark(t *testing.T) {
 	a.Bookmarks.Selected = 0
 	gone := a.Bookmarks.Entries[0].ID
 
-	tt := ui.NewTester(func(c *ui.Context) { a.Bookmarks.View(c) }, 320, 420)
+	tt := ui.NewTester(func() { a.Bookmarks.View() }, 320, 420)
 	tt.Frame()
 	if err := tt.Click(locales.DeleteBookmark()); err != nil {
 		t.Fatal(err)

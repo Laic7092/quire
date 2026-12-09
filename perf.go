@@ -47,8 +47,6 @@ const (
 	// perfBlock is how often the frames are summed up, which trades the size of
 	// the log against how sharply it shows a slow few seconds.
 	perfBlock = 2 * time.Second
-	// perfTileRoom is how many tile times a frame keeps for its slow line.
-	perfTileRoom = 16
 )
 
 // perfHints are the rates a measured frame gap is matched against: the display
@@ -91,7 +89,7 @@ type perfLog struct {
 	sess   time.Time     // when the log began
 
 	// The frame under way: the build pass fills frameAt and build, the draw
-	// callback paint, the tiles and the glyphs, and paintEnd adds them up.
+	// callback paint and the glyphs, and paintEnd adds them up.
 	inFrame bool
 	frameAt time.Time
 	build   time.Duration
@@ -107,12 +105,8 @@ type perfLog struct {
 	started bool  // whether last holds a reading
 
 	// What this frame's painter did, filled by the draw callback.
-	tiles       [perfTileRoom]time.Duration
-	tileIdx     [perfTileRoom]int
-	tilesN      int
 	glyphUp     int // atlas uploads the frame caused
 	glyphRaster int // glyphs it rasterized
-	glyphCover  int // glyphs a warmer had already rasterized
 
 	// One block's worth of frames, summed when it is written.
 	blockAt    time.Time
@@ -121,19 +115,16 @@ type perfLog struct {
 	builds     []time.Duration
 	paints     []time.Duration
 	costs      []time.Duration
-	tilesSum   int
 	uploads    int
 	rasters    int
 	lookups    int
 	hits       int
-	covers     int
 	recordsSum time.Duration
 	cpuSum     time.Duration
 	scenes     map[string]int
 	scrolls    int
 	precise    int
 	scrollDy   float64
-	glides     int
 	allocs     int64
 	cycles     float64
 	assist     time.Duration
@@ -343,11 +334,8 @@ func (p *perfLog) frameBegin() {
 	p.frameAt = now
 	p.paintAt = time.Time{}
 	p.build, p.paint, p.records = 0, 0, 0
-	p.tilesN, p.glyphUp, p.glyphRaster = 0, 0, 0
+	p.glyphUp, p.glyphRaster = 0, 0
 	p.scene = ""
-	for i := range p.tiles {
-		p.tiles[i] = 0
-	}
 	if p.blockAt.IsZero() {
 		p.blockAt = now
 	}
@@ -420,10 +408,8 @@ func (p *perfLog) paintEnd(gs reader.GlyphStats) {
 		assist = time.Duration((counters[perfAssist] - p.last[perfAssist]) * float64(time.Second))
 		p.glyphUp = gs.Uploads - p.glyphs.Uploads
 		p.glyphRaster = gs.Rasters - p.glyphs.Rasters
-		p.glyphCover = gs.CoverHits - p.glyphs.CoverHits
 		p.uploads += p.glyphUp
 		p.rasters += p.glyphRaster
-		p.covers += p.glyphCover
 		p.lookups += gs.Lookups - p.glyphs.Lookups
 		p.hits += gs.Hits - p.glyphs.Hits
 	}
@@ -446,7 +432,6 @@ func (p *perfLog) paintEnd(gs reader.GlyphStats) {
 	p.builds = append(p.builds, p.build)
 	p.paints = append(p.paints, p.paint)
 	p.costs = append(p.costs, cost)
-	p.tilesSum += p.tilesN
 	p.recordsSum += p.records
 	p.allocs += alloc
 	p.cycles += cycles
@@ -462,25 +447,6 @@ func (p *perfLog) paintEnd(gs reader.GlyphStats) {
 	}
 	if time.Since(p.blockAt) >= p.every {
 		p.summary(now)
-	}
-}
-
-// tileAt runs the painting of tile i and notes what it took. The slow-frame
-// line keeps these: a tile built on the frame it is first shown is the shape a
-// scroll stutter has, and the index says which one it was.
-func (p *perfLog) tileBegin(i int) func() {
-	if p == nil {
-		return nil
-	}
-	start := time.Now()
-	return func() {
-		d := time.Since(start)
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		if p.tilesN < len(p.tiles) {
-			p.tiles[p.tilesN], p.tileIdx[p.tilesN] = d, i
-		}
-		p.tilesN++
 	}
 }
 
@@ -508,17 +474,6 @@ func (p *perfLog) scrolled(dy float32, precise bool) {
 	if precise {
 		p.precise++
 	}
-}
-
-// glide notes a column that was sent somewhere while it was already moving,
-// which is the case that makes a touchpad read as lagging.
-func (p *perfLog) glide() {
-	if p == nil {
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.glides++
 }
 
 // turnStart notes a page turn beginning.
@@ -610,21 +565,8 @@ func (p *perfLog) slowLine(now time.Time, gap, cost time.Duration, alloc int64, 
 		p.line("[%s] slow frame %s ms (build %s + paint %s) while %s",
 			now.Format("15:04:05.000"), perfMS(cost), perfMS(p.build), perfMS(p.paint), perfOr(p.scene))
 	}
-	if p.tilesN > 0 {
-		shown := min(p.tilesN, len(p.tiles))
-		tiles := make([]string, 0, shown)
-		for i := 0; i < shown; i++ {
-			tiles = append(tiles, fmt.Sprintf("#%d %s", p.tileIdx[i], perfMS(p.tiles[i])))
-		}
-		more := ""
-		if p.tilesN > shown {
-			more = fmt.Sprintf(", and %d more", p.tilesN-shown)
-		}
-		p.line("    tiles   %s ms%s", strings.Join(tiles, " / "), more)
-	}
-	if p.glyphRaster > 0 || p.glyphUp > 0 || p.glyphCover > 0 {
-		p.line("    glyphs  %d rasterized, %d from a warmer, %d uploads this frame",
-			p.glyphRaster, p.glyphCover, p.glyphUp)
+	if p.glyphRaster > 0 || p.glyphUp > 0 {
+		p.line("    glyphs  %d rasterized, %d uploads this frame", p.glyphRaster, p.glyphUp)
 	}
 	if alloc > 0 || assist > 0 {
 		p.line("    memory  %s allocated, %s, %s ms of GC assist",
@@ -665,23 +607,22 @@ func (p *perfLog) summary(now time.Time) {
 		p.line("    gaps    %s   (p50/p95/max)", perfSpread(p.gaps))
 	}
 	if p.lookups > 0 {
-		p.line("    glyphs  %.1f uploads a frame, %d rasterized, %d from a warmer, %.1f%% came from the atlas",
-			float64(p.uploads)/float64(p.n), p.rasters, p.covers, 100*float64(p.hits)/float64(p.lookups))
+		p.line("    glyphs  %.1f uploads a frame, %d rasterized, %.1f%% came from the atlas",
+			float64(p.uploads)/float64(p.n), p.rasters, 100*float64(p.hits)/float64(p.lookups))
 	}
-	p.line("    tiles   %.1f a frame", float64(p.tilesSum)/float64(p.n))
 	if p.cpuSum > 0 {
 		p.line("    cpu     %s ms a frame on every thread (including MyGo's rasterizing)",
 			perfMS(p.cpuSum/time.Duration(p.n)))
 	}
 	p.line("    memory  %s allocated a frame, %s, %s ms of GC assist",
 		perfBytes(p.allocs/int64(p.n)), perfCount(int(p.cycles), "GC cycle", "GC cycles"), perfMS(p.assist))
-	if p.scrolls > 0 || p.glides > 0 {
+	if p.scrolls > 0 {
 		trackpad := ""
 		if p.precise > 0 {
 			trackpad = fmt.Sprintf(", %d of them smooth", p.precise)
 		}
-		p.line("    input   %d scroll events (%s px%s), %d glide restarts",
-			p.scrolls, perfNum(p.scrollDy), trackpad, p.glides)
+		p.line("    input   %d scroll events (%s px%s)",
+			p.scrolls, perfNum(p.scrollDy), trackpad)
 	}
 	if p.recordsSum > 0 {
 		p.line("    store   %s ms a frame writing the reading position",
@@ -723,9 +664,9 @@ func (p *perfLog) restart(now time.Time) {
 	p.blockAt = now
 	p.n = 0
 	p.gaps, p.builds, p.paints, p.costs = p.gaps[:0], p.builds[:0], p.paints[:0], p.costs[:0]
-	p.tilesSum, p.uploads, p.rasters, p.lookups, p.hits, p.covers = 0, 0, 0, 0, 0, 0
+	p.uploads, p.rasters, p.lookups, p.hits = 0, 0, 0, 0
 	p.recordsSum, p.allocs, p.cycles, p.assist, p.cpuSum = 0, 0, 0, 0, 0
-	p.scrolls, p.precise, p.scrollDy, p.glides = 0, 0, 0, 0
+	p.scrolls, p.precise, p.scrollDy = 0, 0, 0
 	clear(p.scenes)
 }
 

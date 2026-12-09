@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laix/quire/internal/icons"
 	"github.com/laix/quire/internal/widgets"
@@ -36,11 +37,22 @@ type Panel struct {
 	// OnPickDir runs when the user asks to import another folder of books.
 	OnPickDir func()
 
-	list ui.ListState
+	query *ui.Signal[string]
+	list  *ui.ListElement[Entry, string]
 }
 
 // View builds the shelf panel from the current Library and Query.
-func (p *Panel) View(c *ui.Context) ui.Element {
+func (p *Panel) querySignal() *ui.Signal[string] {
+	if p.query == nil {
+		p.query = ui.NewSignal(p.Query)
+	} else if p.query.Peek() != p.Query {
+		p.query.Set(p.Query)
+	}
+	return p.query
+}
+
+func (p *Panel) View() ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	rows := p.filtered()
 	if p.Selected >= len(rows) {
@@ -49,49 +61,44 @@ func (p *Panel) View(c *ui.Context) ui.Element {
 	if p.Selected < -1 {
 		p.Selected = -1
 	}
-	// Keying rows by path keeps the list's place when the filter changes the
-	// rows under it.
-	p.list.Key = func(i int) any {
-		if i < 0 || i >= len(rows) {
-			return i
-		}
-		return rows[i].Path
-	}
-
-	col := ui.Column(c).Fill()
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
 	col.Children(func() {
-		ui.Row(c).Gap(6).Padding(8, 10).AlignItems(ui.Center).Children(func() {
-			ui.SearchField(c, &p.Query).Label(locales.ShelfSearchLabel()).Grow(1)
+		ui.Row().Style(s.Gap(6), s.Padding(8, 10), s.Align(s.Center)).Children(func() {
+			query := p.querySignal()
+			field := ui.SearchField(query)
+			field.OnChange(func() {
+				p.Query = query.Get()
+			})
+			field.Label(locales.ShelfSearchLabel()).Style(s.Grow(1))
 			if p.OnReload != nil {
-				if widgets.IconButton(c, icons.Refresh, locales.ShelfRefresh(), locales.ShelfRefreshTip()).Clicked() {
-					p.OnReload()
-				}
+				widgets.IconButton(icons.Refresh, locales.ShelfRefresh(), locales.ShelfRefreshTip()).OnClick(p.OnReload)
 			}
 			if p.OnPickDir != nil {
-				if widgets.IconButton(c, icons.Folder, locales.ChooseFolder(), locales.ShelfChooseFolderTip()).Clicked() {
-					p.OnPickDir()
-				}
+				widgets.IconButton(icons.Folder, locales.ChooseFolder(), locales.ShelfChooseFolderTip()).OnClick(p.OnPickDir)
 			}
 		})
 
-		ui.Row(c).Padding(0, 12, 6, 12).Children(func() {
+		ui.Row().Style(s.Padding(0, 12, 6, 12)).Children(func() {
 			line := p.countLabel(len(rows))
 			if p.Status != "" {
 				line = p.Status
 			}
-			ui.Text(c, line).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Text(line).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
-		ui.Divider(c)
+		ui.Divider()
 
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case p.total() == 0:
-			widgets.Empty(c, locales.ShelfEmpty(), locales.ShelfEmptyHint())
+			widgets.Empty(locales.ShelfEmpty(), locales.ShelfEmptyHint())
 		case len(rows) == 0:
-			widgets.Empty(c, locales.ShelfNoMatch(strings.TrimSpace(p.Query)), locales.ShelfNoMatchHint())
+			widgets.Empty(locales.ShelfNoMatch(strings.TrimSpace(p.Query)), locales.ShelfNoMatchHint())
 		default:
-			ui.List(c, &p.list, len(rows), func(i int) {
-				p.row(c, t, rows[i], i)
-			}).Grow(1).Padding(2, 6)
+			// Keying rows by path keeps the list's place when the filter
+			// changes the rows under it.
+			p.list = ui.List(rows, func(e Entry) string { return e.Path }, func(e Entry, r ui.ListRow) {
+				p.row(t, e, r.Index())
+			}).Style(s.Grow(1), s.Padding(2, 6))
 		}
 	})
 	return col
@@ -128,10 +135,9 @@ func (p *Panel) total() int {
 // row draws one book: its cover or a placeholder, its title and a line of
 // details. The row darkens as the pointer rests on it, and a click opens the
 // book.
-func (p *Panel) row(c *ui.Context, t *ui.Theme, entry Entry, i int) {
+func (p *Panel) row(t *ui.Theme, entry Entry, i int) {
 	chosen := i == p.Selected
-	row := ui.Row(c).FillWidth().Gap(10).Padding(6, 8).Radius(6).AlignItems(ui.Center)
-	row.Background(widgets.RowBackground(c, row.Hovered(), chosen))
+	row := ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(6, 8), s.Radius(6), s.Align(s.Center), s.Background(widgets.RowBackground(false, chosen)), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	row.OnClick(func() {
 		p.Selected = i
 		if p.OnOpen != nil {
@@ -144,15 +150,15 @@ func (p *Panel) row(c *ui.Context, t *ui.Theme, entry Entry, i int) {
 			cover = p.Cover(entry)
 		}
 		if cover != nil {
-			ui.Image(c, cover).Size(36, 50).Fit(ui.Cover).Radius(3)
+			ui.Image(cover).Fit(ui.Cover).Style(s.Width(36), s.Height(50), s.Radius(3))
 		} else {
-			ui.Box(c).Size(36, 50).Radius(3).Background(t.SurfacePressed).Center().Children(func() {
-				ui.Icon(c, icons.Book).Size(16, 16).TextColor(t.TextMuted)
+			ui.Box().Style(s.Width(36), s.Height(50), s.Radius(3), s.Background(t.SurfacePressed), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(icons.Book).Style(s.Width(16), s.Height(16), s.TextColor(t.TextMuted))
 			})
 		}
-		ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			ui.Text(c, entry.Title).FontSize(13).FontWeight(500).SingleLine()
-			ui.Text(c, detailLabel(entry)).FontSize(11).TextColor(t.TextMuted).SingleLine()
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			ui.Text(entry.Title).Style(s.FontSize(13), s.FontWeight(500), s.SingleLine(true))
+			ui.Text(detailLabel(entry)).Style(s.FontSize(11), s.TextColor(t.TextMuted), s.SingleLine(true))
 		})
 	})
 }

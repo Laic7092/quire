@@ -12,6 +12,7 @@
 package bookmarks
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	uimobile "github.com/egoist/mygo/ui/mobile"
 	"github.com/laic7092/layx/render"
@@ -57,7 +58,7 @@ type Panel struct {
 
 	// List keeps the panel's scroll position and its rows' identity. Keying it
 	// by bookmark ID follows a row when bookmarks above it are removed.
-	List ui.ListState
+	List *ui.ListElement[Entry, string]
 
 	// Touch gives the rows a finger's height and makes the delete control a
 	// swipe rather than a pointer's hover: a phone has no pointer to rest on a
@@ -79,7 +80,9 @@ func (p *Panel) SelectedID() string {
 func (p *Panel) ScrollToCurrent() bool {
 	for i, e := range p.Entries {
 		if e.Current {
-			p.List.ScrollTo(i, ui.Center)
+			if p.List != nil {
+				p.List.ScrollTo(i, s.Center)
+			}
 			return true
 		}
 	}
@@ -90,7 +93,8 @@ func (p *Panel) ScrollToCurrent() bool {
 // divider, and one row per bookmark. It must be called on the UI thread,
 // inside a build pass, and may be called any number of times: every frame is
 // rebuilt from the panel's fields.
-func (p *Panel) View(c *ui.Context) ui.Element {
+func (p *Panel) View() ui.Element {
+	c := ui.Current()
 	t := c.Theme()
 	if p.Selected >= len(p.Entries) {
 		p.Selected = -1
@@ -99,34 +103,28 @@ func (p *Panel) View(c *ui.Context) ui.Element {
 		p.Selected = -1
 	}
 
-	col := ui.Column(c).Fill()
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
 	col.Children(func() {
-		ui.Row(c).Padding(8, 12, 6, 12).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, locales.BookmarkCount(len(p.Entries))).FontSize(11).
-				TextColor(t.TextMuted).Grow(1).SingleLine()
+		ui.Row().Style(s.Padding(8, 12, 6, 12), s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(locales.BookmarkCount(len(p.Entries))).Style(s.FontSize(11), s.TextColor(s.Palette.
+				TextMuted), s.Grow(1), s.SingleLine(true))
 			if p.OnAdd != nil {
 				// OnClick, not Clicked: a bookmark added while the list below is
 				// being built would grow the rows the list is counting.
-				widgets.IconButton(c, icons.Plus, locales.AddBookmark(), locales.AddBookmark()).
+				widgets.IconButton(icons.Plus, locales.AddBookmark(), locales.AddBookmark()).
 					Disabled(len(p.Entries) > 0 && p.current()).
 					OnClick(p.OnAdd)
 			}
 		})
-		ui.Divider(c)
+		ui.Divider()
 
 		if len(p.Entries) == 0 {
-			widgets.Empty(c, locales.EmptyBookmarks(), locales.EmptyBookmarksHint())
+			widgets.Empty(locales.EmptyBookmarks(), locales.EmptyBookmarksHint())
 			return
 		}
-		p.List.Key = func(i int) any {
-			if i < 0 || i >= len(p.Entries) {
-				return i
-			}
-			return p.Entries[i].ID
-		}
-		ui.List(c, &p.List, len(p.Entries), func(i int) {
-			p.row(c, t, i)
-		}).Grow(1).Padding(2, 6)
+		p.List = ui.List(p.Entries, func(e Entry) string { return e.ID }, func(e Entry, r ui.ListRow) {
+			p.row(t, e, r.Index())
+		}).Style(s.Grow(1), s.Padding(2, 6))
 	})
 	return col
 }
@@ -146,11 +144,10 @@ func (p *Panel) current() bool {
 // aside to reveal its delete action; a pointer rests on it and gets the same
 // control beside the row. Either way a click on the row itself jumps, so one
 // gesture never does both.
-func (p *Panel) row(c *ui.Context, t *ui.Theme, i int) {
-	e := p.Entries[i]
-	build := func() { p.rowContent(c, t, i) }
+func (p *Panel) row(t *ui.Theme, e Entry, i int) {
+	build := func() { p.rowContent(t, e, i) }
 	if p.Touch && p.OnRemove != nil {
-		uimobile.SwipeRow(c, nil, uimobile.SwipeOptions{
+		uimobile.SwipeRow(nil, uimobile.SwipeOptions{
 			Trailing: []uimobile.SwipeAction{{
 				Label:       locales.DeleteBookmark(),
 				Destructive: true,
@@ -163,29 +160,22 @@ func (p *Panel) row(c *ui.Context, t *ui.Theme, i int) {
 }
 
 // rowContent is the row itself, in the row builder the swipe wraps.
-func (p *Panel) rowContent(c *ui.Context, t *ui.Theme, i int) {
-	e := p.Entries[i]
+func (p *Panel) rowContent(t *ui.Theme, e Entry, i int) {
 	chosen := i == p.Selected
 	height := float32(46)
 	if p.Touch {
 		height = 56
 	}
-	row := ui.Row(c).FillWidth().Height(height).AlignItems(ui.Center).Gap(2).
-		Radius(6).Padding(0, 4)
-	switch {
-	case e.Current:
-		row.Background(t.Accent.Alpha(0.14))
-	case chosen:
-		row.Background(t.Selection.Alpha(0.5))
-	default:
-		row.Background(widgets.RowBackground(c, row.Hovered(), false))
+	bg := widgets.RowBackground(false, chosen)
+	if e.Current {
+		bg = t.Accent.Alpha(0.14)
 	}
+	row := ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Align(s.Center), s.Gap(2), s.Radius(6), s.Padding(0, 4), s.Background(bg), s.Hover(s.Background(s.Palette.SurfaceHover)))
 
 	row.Children(func() {
-		body := ui.Row(c).Grow(1).FillHeight().AlignItems(ui.Center).Gap(8).
-			Padding(0, 4).Cursor(ui.CursorPointer)
+		body := ui.Row().Style(s.Grow(1), s.Height(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(0, 4), s.Cursor(s.CursorPointer))
 		if !e.HasLoc {
-			body.Cursor(ui.CursorDefault)
+			body.Style(s.Cursor(s.CursorDefault))
 		}
 		body.OnClick(func() {
 			p.Selected = i
@@ -198,8 +188,8 @@ func (p *Panel) rowContent(c *ui.Context, t *ui.Theme, i int) {
 			if e.Current {
 				ink = t.Accent
 			}
-			ui.Icon(c, icons.Bookmark).Size(13, 13).TextColor(ink)
-			ui.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			ui.Icon(icons.Bookmark).Style(s.Width(13), s.Height(13), s.TextColor(ink))
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 				text := t.Text
 				weight := 500
 				switch {
@@ -209,18 +199,17 @@ func (p *Panel) rowContent(c *ui.Context, t *ui.Theme, i int) {
 				case e.Current:
 					text = t.Accent
 				}
-				ui.Text(c, e.Title).FontSize(12).FontWeight(weight).TextColor(text).
-					SingleLine()
+				ui.Text(e.Title).Style(s.FontSize(12), s.FontWeight(s.Weight(weight)), s.TextColor(text), s.SingleLine(true))
 				if e.Detail != "" {
-					ui.Text(c, e.Detail).FontSize(11).TextColor(t.TextMuted).SingleLine()
+					ui.Text(e.Detail).Style(s.FontSize(11), s.TextColor(t.TextMuted), s.SingleLine(true))
 				}
 			})
 		})
 
-		if p.OnRemove != nil && !p.Touch && (row.Hovered() || chosen) {
+		if p.OnRemove != nil && !p.Touch && chosen {
 			// OnClick, not Clicked: the delete runs after the build, so the row
 			// it takes out of Entries is not one the list is still building.
-			widgets.IconButton(c, icons.Trash, locales.DeleteBookmark(), locales.DeleteBookmark()).
+			widgets.IconButton(icons.Trash, locales.DeleteBookmark(), locales.DeleteBookmark()).
 				OnClick(func() { p.OnRemove(e) })
 		}
 	})

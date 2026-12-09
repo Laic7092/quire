@@ -1,12 +1,14 @@
 package search
 
 import (
+	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/laic7092/layx/render"
 	"github.com/laix/quire/internal/widgets"
 	"github.com/laix/quire/locales"
-	"github.com/laic7092/layx/render"
 )
 
 // Panel is the reader's search panel. It owns only plain Go state and rebuilds its
@@ -33,7 +35,8 @@ type Panel struct {
 	// sheet, where a row built for a pointer is a row a thumb misses.
 	Touch bool
 
-	list ui.ListState
+	query *ui.Signal[string]
+	list  *ui.ListElement[Hit, string]
 	// shownQuery is the query the list was last positioned for. A new one
 	// starts the list at the top again: the rows are a different set, so the
 	// old scroll position names nothing in them.
@@ -41,8 +44,16 @@ type Panel struct {
 }
 
 // View draws the search field, a status line, and one row per hit.
-func (p *Panel) View(c *ui.Context) ui.Element {
-	t := c.Theme()
+func (p *Panel) querySignal() *ui.Signal[string] {
+	if p.query == nil {
+		p.query = ui.NewSignal(p.Query)
+	} else if p.query.Peek() != p.Query {
+		p.query.Set(p.Query)
+	}
+	return p.query
+}
+
+func (p *Panel) View() ui.Element {
 	if p.Selected >= len(p.Hits) {
 		p.Selected = len(p.Hits) - 1
 	}
@@ -50,14 +61,24 @@ func (p *Panel) View(c *ui.Context) ui.Element {
 		p.Selected = -1
 	}
 
-	search := false
-	col := ui.Column(c).Fill()
+	query := p.querySignal()
+	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
 	col.Children(func() {
-		ui.Row(c).Padding(8, 10).Children(func() {
-			field := ui.SearchField(c, &p.Query).Label(locales.SearchFieldLabel()).Grow(1)
-			if field.Changed() || field.Submitted() {
-				search = true
-			}
+		ui.Row().Style(s.Padding(8, 10)).Children(func() {
+			field := ui.SearchField(query)
+			field.OnChange(func() {
+				p.Query = query.Get()
+				if p.OnSearch != nil {
+					p.OnSearch(p.Query)
+				}
+			})
+			field.OnSubmit(func() {
+				p.Query = query.Get()
+				if p.OnSearch != nil {
+					p.OnSearch(p.Query)
+				}
+			})
+			field.Label(locales.SearchFieldLabel()).Style(s.Grow(1))
 		})
 
 		// The field has written what the reader typed back to Query, so the rest
@@ -67,36 +88,32 @@ func (p *Panel) View(c *ui.Context) ui.Element {
 		noHits := !empty && len(p.Hits) == 0
 		// A query with no hits words its status as the empty state's title, so
 		// the line under the field would say the same thing twice.
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if line := p.statusText(); line != "" && !noHits {
-			ui.Row(c).Padding(0, 12, 6, 12).Children(func() {
-				ui.Text(c, line).FontSize(11).TextColor(t.TextMuted).SingleLine()
+			ui.Row().Style(s.Padding(0, 12, 6, 12)).Children(func() {
+				ui.Text(line).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
 		}
-		ui.Divider(c)
+		ui.Divider()
 
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case empty:
-			widgets.Empty(c, locales.SearchEmptyTitle(), locales.SearchEmptyHint())
+			widgets.Empty(locales.SearchEmptyTitle(), locales.SearchEmptyHint())
 		case noHits:
-			widgets.Empty(c, p.statusText(), locales.SearchNoHitsHint())
+			widgets.Empty(p.statusText(), locales.SearchNoHitsHint())
 		default:
-			p.list.Key = func(i int) any {
-				if i < 0 || i >= len(p.Hits) {
-					return i
-				}
-				// A row belongs to its hit, not to its place in the list, so a
-				// re-run of the same query keeps the reader's place among results
-				// that are still there.
-				h := p.Hits[i]
-				return [3]int{h.Chapter, int(h.Loc.Node), h.Loc.Offset}
-			}
-			ui.List(c, &p.list, len(p.Hits), func(i int) { p.row(c, i) }).Grow(1).Padding(2, 6)
+			// A row belongs to its hit, not to its place in the list, so a
+			// re-run of the same query keeps the reader's place among results
+			// that are still there.
+			p.list = ui.List(p.Hits, func(h Hit) string {
+				return fmt.Sprintf("%d:%d:%d", h.Chapter, h.Loc.Node, h.Loc.Offset)
+			}, func(h Hit, r ui.ListRow) {
+				p.row(h, r.Index())
+			}).Style(s.Grow(1), s.Padding(2, 6))
 		}
 	})
 
-	if search && p.OnSearch != nil {
-		p.OnSearch(p.Query)
-	}
 	return col
 }
 
@@ -109,8 +126,8 @@ func (p *Panel) resetScroll() {
 		return
 	}
 	p.shownQuery = q
-	if q != "" {
-		p.list.ScrollTo(0, ui.Start)
+	if q != "" && p.list != nil {
+		p.list.ScrollTo(0, s.Start)
 	}
 }
 
@@ -132,9 +149,7 @@ func (p *Panel) statusText() string {
 
 // row draws one hit: the chapter and its page, then the snippet with the match
 // marked. The row darkens as the pointer rests on it, and a click jumps there.
-func (p *Panel) row(c *ui.Context, i int) {
-	h := p.Hits[i]
-	t := c.Theme()
+func (p *Panel) row(h Hit, i int) {
 
 	label := strings.TrimSpace(h.Title)
 	if label == "" {
@@ -146,11 +161,12 @@ func (p *Panel) row(c *ui.Context, i int) {
 	}
 
 	chosen := i == p.Selected
-	row := ui.Column(c).FillWidth().Gap(2).Padding(6, 8).Radius(6)
+	pad := float32(6)
 	if p.Touch {
-		row.Padding(10, 8)
+		pad = 10
 	}
-	row.Background(widgets.RowBackground(c, row.Hovered(), chosen))
+	bg := widgets.RowBackground(false, chosen)
+	row := ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(pad, 8), s.Radius(6), s.Background(bg), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	row.OnClick(func() {
 		p.Selected = i
 		if p.OnJump != nil {
@@ -158,14 +174,14 @@ func (p *Panel) row(c *ui.Context, i int) {
 		}
 	})
 	row.Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, label).FontSize(12).FontWeight(500).Grow(1).SingleLine()
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(label).Style(s.FontSize(12), s.FontWeight(500), s.Grow(1), s.SingleLine(true))
 			if hasPage {
-				ui.Text(c, locales.SearchPage(page+1)).FontSize(11).TextColor(t.TextMuted)
+				ui.Text(locales.SearchPage(page+1)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 			}
 		})
 		if snippet := strings.TrimSpace(h.Snippet); snippet != "" {
-			ui.Text(c, snippet).FontSize(12).TextColor(t.TextMuted).MaxLines(2)
+			ui.Text(snippet).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.MaxLines(2))
 		}
 	})
 }

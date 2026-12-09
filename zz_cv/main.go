@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -59,13 +60,13 @@ func quads(p *ui.Painter, x, y float32) {
 	}
 }
 
-func view(c *ui.Context) {
+func view() {
 	if frame >= 40 {
 		summarize()
 		mygo.App.Quit()
 		return
 	}
-	ui.Box(c).Size(1, 1).Draw(func(p *ui.Painter, r ui.Rect) {
+	ui.Box().Style(style.Width(1), style.Height(1)).Draw(func(p *ui.Painter, r ui.Rect) {
 		now := time.Now()
 		if !last.IsZero() {
 			gaps = append(gaps, now.Sub(last))

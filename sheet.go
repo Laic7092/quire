@@ -277,10 +277,9 @@ func easeOut(p float32) float32 {
 // It runs inside the box's Draw callback, so it only replays display lists it
 // already has and never lays anything out.
 //
-// A sheet that moves — a glide of the column, a page turn — is drawn by frames
-// that build nothing: the turn's place is a function of the clock already, and
-// the column's is stepped here, on the frame's own clock, when the build pass of
-// this frame did not do it. Those frames ask for the next one themselves
+// A sheet that moves — a page turn — is drawn by frames that build nothing: the
+// turn's place is a function of the clock already. Those frames ask for the next
+// one themselves
 // (Painter.AnimationFrame, which paints the elements of this one again), and the
 // frame that lands asks for a build, whose pass writes the place down and draws
 // the folio over it. So the view is built once for a whole gesture instead of
@@ -304,12 +303,14 @@ func (a *app) drawSheet(p *ui.Painter, r ui.Rect) {
 	if p == nil || r.W <= 0 || r.H <= 0 {
 		return
 	}
-	// Whether this frame built the view: the build pass stepped the column and
-	// named the frame for the log, and a frame that builds nothing does both
-	// here. It is read and cleared once, so a second paint of the same frame
-	// neither steps twice nor counts twice.
+	// Whether this frame's pass ran: it stepped the column and named the frame
+	// for the log, and a frame whose pass did not does both here. It is read and
+	// cleared once, so a second paint of the same frame neither steps twice nor
+	// counts twice. Whether the window itself was made is another thing, and the
+	// monitor's (see readerKey and perfhud).
 	built := a.frameBuilt
 	a.frameBuilt = false
+	made := a.builtNow
 	// The glyph atlas holds a screen's worth of the window in front, so the
 	// screen does not scroll past its own characters and raster them again.
 	a.fitGlyphBudget(p, r)
@@ -317,9 +318,9 @@ func (a *app) drawSheet(p *ui.Painter, r ui.Rect) {
 		// The monitor measures the frame around this callback: what the reader
 		// painted and whether the frame built the view at all (see perfhud.go).
 		hud := &a.hud
-		hud.tiles = 0
+		hud.strips = 0
 		start := time.Now()
-		defer func() { hud.frameDone(built, time.Since(start), hud.tiles) }()
+		defer func() { hud.frameDone(made, time.Since(start), hud.strips) }()
 	}
 	if perf != nil {
 		// The frame is measured around this callback, and the log learns how the
@@ -327,7 +328,7 @@ func (a *app) drawSheet(p *ui.Painter, r ui.Rect) {
 		perf.firstPaint(p.Scale(), p.Accelerated())
 		if !built {
 			// A frame that only paints: the log begins it here, with nothing built,
-			// so a glide's frames read as the paint they are.
+			// so a turn's frames read as the paint they are.
 			perf.frameBegin()
 			perf.frameScene(a.frameScene())
 		}
@@ -355,36 +356,6 @@ func (a *app) drawSheet(p *ui.Painter, r ui.Rect) {
 		return
 	}
 	if a.scrolling() {
-		if !built {
-			// The column moves on this frame's clock, as it does in the build pass
-			// of a frame that builds; both share the glide's state, so a gesture
-			// that mixes the two does not change its motion. What the frame leaves
-			// to the build is the publishing of the place (stepColumn).
-			//
-			// A frame the engine paints again for its own reasons — the atlas
-			// making room — steps again, and stepColumn's own account of the time
-			// since the last step is what keeps that from moving the column twice.
-			a.stepColumn()
-		}
-		if a.gliding() {
-			// A frame of a scroll asks for the display's next refresh: what it
-			// draws is a few tiles and no glyph work, so it fits a refresh with
-			// the room a display gives one, and asking for fewer would show the
-			// motion at that rate instead of the display's.
-			//
-			// Nothing is built while the column moves: the folio keeps the place
-			// the gesture started from until it lands, which is the frame below.
-			// A build is the one frame of a gesture that no longer fits — a
-			// screenful of elements laid out again — and one every few frames is
-			// a stutter every few frames.
-			p.AnimationFrame()
-		} else if !built {
-			// The glide landed in a frame that built nothing: ask for the one that
-			// writes the place down, tells the panels where the reader is and draws
-			// the folio over the new place. Without it the folio would keep the
-			// percentage the gesture started from until something else happened.
-			a.services.Invalidate()
-		}
 		a.drawScroll(p, r)
 		return
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/laic7092/layx/render"
 	"github.com/laic7092/layx/render/paint"
@@ -97,8 +98,8 @@ func BenchmarkScrollViewportPaint(b *testing.B) {
 				l, up, _ := benchScrollColumn(b)
 				up.noCull = !skip
 				counter := &countPainter{UIPainter: up}
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+				tt := ui.NewTester(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 						drawViewport(l, p, counter, scrollY)
 						p.AnimationFrame()
 					})
@@ -126,8 +127,8 @@ func TestDrawGlyphsCullChangesNoPixel(t *testing.T) {
 	draw := func(cull bool) *image.RGBA {
 		up.noCull = !cull
 		defer func() { up.noCull = false }()
-		return ui.Render(func(c *ui.Context) {
-			ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+		return ui.Render(func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 				counter := &countPainter{UIPainter: up}
 				drawViewport(l, p, counter, scrollY)
 			})
@@ -157,8 +158,8 @@ func BenchmarkScrollViewportAtlas(b *testing.B) {
 				glyphAtlasOn.Store(mode != "0")
 				b.Cleanup(func() { glyphAtlasOn.Store(old) })
 				counter := &countPainter{UIPainter: up}
-				tt := ui.NewTester(func(c *ui.Context) {
-					ui.Box(c).Fill().Draw(func(p *ui.Painter, r ui.Rect) {
+				tt := ui.NewTester(func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Draw(func(p *ui.Painter, r ui.Rect) {
 						drawViewport(l, p, counter, scrollY)
 						p.AnimationFrame()
 					})

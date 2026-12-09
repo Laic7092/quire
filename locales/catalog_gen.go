@@ -38,7 +38,9 @@ func In(locale string) Messages { return Messages{locale} }
 // in the language the app shows.
 //
 // The window title while the book titled {title} is open.
-func WindowTitle(title string) string { return In(i18n.Locale()).WindowTitle(title) }
+func WindowTitle(title string) string {
+	return i18n.Say(func(l string) string { return In(l).WindowTitle(title) })
+}
 
 // WindowTitle says "{title} — Quire"
 // in the language of msgs.
@@ -52,7 +54,9 @@ func (msgs Messages) WindowTitle(title string) string {
 // in the language the app shows.
 //
 // The status line the reader shows as it opens the book titled {title}.
-func OpenedBook(title string) string { return In(i18n.Locale()).OpenedBook(title) }
+func OpenedBook(title string) string {
+	return i18n.Say(func(l string) string { return In(l).OpenedBook(title) })
+}
 
 // OpenedBook says "{title}"
 // in the language of msgs.
@@ -66,7 +70,9 @@ func (msgs Messages) OpenedBook(title string) string {
 // in the language the app shows.
 //
 // The macOS menu bar: the File menu.
-func MenuFile() string { return In(i18n.Locale()).MenuFile() }
+func MenuFile() string {
+	return i18n.Say(func(l string) string { return In(l).MenuFile() })
+}
 
 // MenuFile says "File"
 // in the language of msgs.
@@ -80,7 +86,9 @@ func (msgs Messages) MenuFile() string {
 // in the language the app shows.
 //
 // The macOS menu bar: the Edit menu.
-func MenuEdit() string { return In(i18n.Locale()).MenuEdit() }
+func MenuEdit() string {
+	return i18n.Say(func(l string) string { return In(l).MenuEdit() })
+}
 
 // MenuEdit says "Edit"
 // in the language of msgs.
@@ -94,7 +102,9 @@ func (msgs Messages) MenuEdit() string {
 // in the language the app shows.
 //
 // The macOS menu bar: the View menu.
-func MenuView() string { return In(i18n.Locale()).MenuView() }
+func MenuView() string {
+	return i18n.Say(func(l string) string { return In(l).MenuView() })
+}
 
 // MenuView says "View"
 // in the language of msgs.
@@ -108,7 +118,9 @@ func (msgs Messages) MenuView() string {
 // in the language the app shows.
 //
 // The File menu item and the library's buttons that open a book.
-func MenuOpen() string { return In(i18n.Locale()).MenuOpen() }
+func MenuOpen() string {
+	return i18n.Say(func(l string) string { return In(l).MenuOpen() })
+}
 
 // MenuOpen says "Open…"
 // in the language of msgs.
@@ -122,7 +134,9 @@ func (msgs Messages) MenuOpen() string {
 // in the language the app shows.
 //
 // The Edit menu item that copies the text selected on the page.
-func MenuCopySelection() string { return In(i18n.Locale()).MenuCopySelection() }
+func MenuCopySelection() string {
+	return i18n.Say(func(l string) string { return In(l).MenuCopySelection() })
+}
 
 // MenuCopySelection says "Copy Selected Text"
 // in the language of msgs.
@@ -136,7 +150,9 @@ func (msgs Messages) MenuCopySelection() string {
 // in the language the app shows.
 //
 // The View menu item that hides or shows the library's source list.
-func MenuSidebar() string { return In(i18n.Locale()).MenuSidebar() }
+func MenuSidebar() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSidebar() })
+}
 
 // MenuSidebar says "Library Sidebar"
 // in the language of msgs.
@@ -151,7 +167,9 @@ func (msgs Messages) MenuSidebar() string {
 //
 // The View menu item that orders the shelf by title instead of by last
 // read.
-func MenuSortByTitle() string { return In(i18n.Locale()).MenuSortByTitle() }
+func MenuSortByTitle() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSortByTitle() })
+}
 
 // MenuSortByTitle says "Sort by Title"
 // in the language of msgs.
@@ -166,7 +184,9 @@ func (msgs Messages) MenuSortByTitle() string {
 // in the language the app shows.
 //
 // The View menu item that turns the reader into a scrolling column.
-func MenuScrollReading() string { return In(i18n.Locale()).MenuScrollReading() }
+func MenuScrollReading() string {
+	return i18n.Say(func(l string) string { return In(l).MenuScrollReading() })
+}
 
 // MenuScrollReading says "Scroll Reading"
 // in the language of msgs.
@@ -180,7 +200,9 @@ func (msgs Messages) MenuScrollReading() string {
 // in the language the app shows.
 //
 // The View menu item that opens the table of contents.
-func MenuContents() string { return In(i18n.Locale()).MenuContents() }
+func MenuContents() string {
+	return i18n.Say(func(l string) string { return In(l).MenuContents() })
+}
 
 // MenuContents says "Contents"
 // in the language of msgs.
@@ -194,7 +216,9 @@ func (msgs Messages) MenuContents() string {
 // in the language the app shows.
 //
 // The View menu item that opens the search panel.
-func MenuSearch() string { return In(i18n.Locale()).MenuSearch() }
+func MenuSearch() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSearch() })
+}
 
 // MenuSearch says "Search"
 // in the language of msgs.
@@ -208,7 +232,9 @@ func (msgs Messages) MenuSearch() string {
 // in the language the app shows.
 //
 // The View menu item that opens the display settings.
-func MenuDisplaySettings() string { return In(i18n.Locale()).MenuDisplaySettings() }
+func MenuDisplaySettings() string {
+	return i18n.Say(func(l string) string { return In(l).MenuDisplaySettings() })
+}
 
 // MenuDisplaySettings says "Display Settings…"
 // in the language of msgs.
@@ -222,7 +248,9 @@ func (msgs Messages) MenuDisplaySettings() string {
 // in the language the app shows.
 //
 // The title of the dialog that picks a book.
-func OpenDialogTitle() string { return In(i18n.Locale()).OpenDialogTitle() }
+func OpenDialogTitle() string {
+	return i18n.Say(func(l string) string { return In(l).OpenDialogTitle() })
+}
 
 // OpenDialogTitle says "Open EPUB or TXT"
 // in the language of msgs.
@@ -236,7 +264,9 @@ func (msgs Messages) OpenDialogTitle() string {
 // in the language the app shows.
 //
 // The name of the EPUB and TXT files in the open dialog.
-func BookFiles() string { return In(i18n.Locale()).BookFiles() }
+func BookFiles() string {
+	return i18n.Say(func(l string) string { return In(l).BookFiles() })
+}
 
 // BookFiles says "Books"
 // in the language of msgs.
@@ -250,7 +280,9 @@ func (msgs Messages) BookFiles() string {
 // in the language the app shows.
 //
 // The status line when the dialog could not show.
-func OpenFailed(error string) string { return In(i18n.Locale()).OpenFailed(error) }
+func OpenFailed(error string) string {
+	return i18n.Say(func(l string) string { return In(l).OpenFailed(error) })
+}
 
 // OpenFailed says "Could not open it: {error}"
 // in the language of msgs.
@@ -264,7 +296,9 @@ func (msgs Messages) OpenFailed(error string) string {
 // in the language the app shows.
 //
 // The title of the dialog that picks a folder of books to import.
-func ChooseFolderTitle() string { return In(i18n.Locale()).ChooseFolderTitle() }
+func ChooseFolderTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ChooseFolderTitle() })
+}
 
 // ChooseFolderTitle says "Import a Folder of Books"
 // in the language of msgs.
@@ -278,7 +312,9 @@ func (msgs Messages) ChooseFolderTitle() string {
 // in the language the app shows.
 //
 // The shelf's status line when the folder dialog failed.
-func ChooseFolderFailed(error string) string { return In(i18n.Locale()).ChooseFolderFailed(error) }
+func ChooseFolderFailed(error string) string {
+	return i18n.Say(func(l string) string { return In(l).ChooseFolderFailed(error) })
+}
 
 // ChooseFolderFailed says "Could not open the folder: {error}"
 // in the language of msgs.
@@ -292,7 +328,9 @@ func (msgs Messages) ChooseFolderFailed(error string) string {
 // in the language the app shows.
 //
 // The status line when a book could not be parsed.
-func ReadBookFailed(error string) string { return In(i18n.Locale()).ReadBookFailed(error) }
+func ReadBookFailed(error string) string {
+	return i18n.Say(func(l string) string { return In(l).ReadBookFailed(error) })
+}
 
 // ReadBookFailed says "Could not read the book: {error}"
 // in the language of msgs.
@@ -306,7 +344,9 @@ func (msgs Messages) ReadBookFailed(error string) string {
 // in the language the app shows.
 //
 // The status line when the window has no room for a line of text.
-func LayoutTooNarrow() string { return In(i18n.Locale()).LayoutTooNarrow() }
+func LayoutTooNarrow() string {
+	return i18n.Say(func(l string) string { return In(l).LayoutTooNarrow() })
+}
 
 // LayoutTooNarrow says "Window too narrow: make it wider"
 // in the language of msgs.
@@ -320,7 +360,9 @@ func (msgs Messages) LayoutTooNarrow() string {
 // in the language the app shows.
 //
 // The status line when the page could not be typeset.
-func LayoutFailed(error string) string { return In(i18n.Locale()).LayoutFailed(error) }
+func LayoutFailed(error string) string {
+	return i18n.Say(func(l string) string { return In(l).LayoutFailed(error) })
+}
 
 // LayoutFailed says "Layout failed: {error}"
 // in the language of msgs.
@@ -334,7 +376,9 @@ func (msgs Messages) LayoutFailed(error string) string {
 // in the language the app shows.
 //
 // The status line a book opens with in page mode.
-func ResumePage(page int, how string) string { return In(i18n.Locale()).ResumePage(page, how) }
+func ResumePage(page int, how string) string {
+	return i18n.Say(func(l string) string { return In(l).ResumePage(page, how) })
+}
 
 // ResumePage says "Last read: page {page} ({how})"
 // in the language of msgs.
@@ -349,7 +393,7 @@ func (msgs Messages) ResumePage(page int, how string) string {
 //
 // The status line a book opens with in scroll mode.
 func ResumeScroll(percent int, how string) string {
-	return In(i18n.Locale()).ResumeScroll(percent, how)
+	return i18n.Say(func(l string) string { return In(l).ResumeScroll(percent, how) })
 }
 
 // ResumeScroll says "Last read: {percent}% ({how})"
@@ -365,7 +409,9 @@ func (msgs Messages) ResumeScroll(percent int, how string) string {
 //
 // The status line of a scroll-mode book whose position could not be
 // measured.
-func ResumeScrollHere(how string) string { return In(i18n.Locale()).ResumeScrollHere(how) }
+func ResumeScrollHere(how string) string {
+	return i18n.Say(func(l string) string { return In(l).ResumeScrollHere(how) })
+}
 
 // ResumeScrollHere says "Last read here ({how})"
 // in the language of msgs.
@@ -380,7 +426,9 @@ func (msgs Messages) ResumeScrollHere(how string) string {
 // in the language the app shows.
 //
 // How the reading position was restored: the node it recorded.
-func HowNode() string { return In(i18n.Locale()).HowNode() }
+func HowNode() string {
+	return i18n.Say(func(l string) string { return In(l).HowNode() })
+}
 
 // HowNode says "exact position"
 // in the language of msgs.
@@ -394,7 +442,9 @@ func (msgs Messages) HowNode() string {
 // in the language the app shows.
 //
 // How the reading position was restored: the anchor it recorded.
-func HowAnchor() string { return In(i18n.Locale()).HowAnchor() }
+func HowAnchor() string {
+	return i18n.Say(func(l string) string { return In(l).HowAnchor() })
+}
 
 // HowAnchor says "chapter mark"
 // in the language of msgs.
@@ -409,7 +459,9 @@ func (msgs Messages) HowAnchor() string {
 //
 // How the reading position was restored: estimated from the recorded
 // progress.
-func HowProgress() string { return In(i18n.Locale()).HowProgress() }
+func HowProgress() string {
+	return i18n.Say(func(l string) string { return In(l).HowProgress() })
+}
 
 // HowProgress says "progress"
 // in the language of msgs.
@@ -425,7 +477,9 @@ func (msgs Messages) HowProgress() string {
 //
 // The reading panel of the table of contents, its toolbar button and its
 // window label.
-func PanelContents() string { return In(i18n.Locale()).PanelContents() }
+func PanelContents() string {
+	return i18n.Say(func(l string) string { return In(l).PanelContents() })
+}
 
 // PanelContents says "Contents"
 // in the language of msgs.
@@ -440,7 +494,9 @@ func (msgs Messages) PanelContents() string {
 // in the language the app shows.
 //
 // The tooltip of the toolbar button that opens the contents panel.
-func PanelContentsTip() string { return In(i18n.Locale()).PanelContentsTip() }
+func PanelContentsTip() string {
+	return i18n.Say(func(l string) string { return In(l).PanelContentsTip() })
+}
 
 // PanelContentsTip says "Show contents (⌘T)"
 // in the language of msgs.
@@ -454,7 +510,9 @@ func (msgs Messages) PanelContentsTip() string {
 // in the language the app shows.
 //
 // The reading panel of the bookmarks.
-func PanelBookmarks() string { return In(i18n.Locale()).PanelBookmarks() }
+func PanelBookmarks() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBookmarks() })
+}
 
 // PanelBookmarks says "Bookmarks"
 // in the language of msgs.
@@ -468,7 +526,9 @@ func (msgs Messages) PanelBookmarks() string {
 // in the language the app shows.
 //
 // The tooltip of the toolbar button that opens the bookmarks panel.
-func PanelBookmarksTip() string { return In(i18n.Locale()).PanelBookmarksTip() }
+func PanelBookmarksTip() string {
+	return i18n.Say(func(l string) string { return In(l).PanelBookmarksTip() })
+}
 
 // PanelBookmarksTip says "Show bookmarks"
 // in the language of msgs.
@@ -482,7 +542,9 @@ func (msgs Messages) PanelBookmarksTip() string {
 // in the language the app shows.
 //
 // The reading panel of the notes.
-func PanelNotes() string { return In(i18n.Locale()).PanelNotes() }
+func PanelNotes() string {
+	return i18n.Say(func(l string) string { return In(l).PanelNotes() })
+}
 
 // PanelNotes says "Notes"
 // in the language of msgs.
@@ -496,7 +558,9 @@ func (msgs Messages) PanelNotes() string {
 // in the language the app shows.
 //
 // The tooltip of the toolbar button that opens the notes panel.
-func PanelNotesTip() string { return In(i18n.Locale()).PanelNotesTip() }
+func PanelNotesTip() string {
+	return i18n.Say(func(l string) string { return In(l).PanelNotesTip() })
+}
 
 // PanelNotesTip says "Show notes"
 // in the language of msgs.
@@ -510,7 +574,9 @@ func (msgs Messages) PanelNotesTip() string {
 // in the language the app shows.
 //
 // The toolbar button that shares the book.
-func Share() string { return In(i18n.Locale()).Share() }
+func Share() string {
+	return i18n.Say(func(l string) string { return In(l).Share() })
+}
 
 // Share says "Share"
 // in the language of msgs.
@@ -524,7 +590,9 @@ func (msgs Messages) Share() string {
 // in the language the app shows.
 //
 // The toolbar button and the source list row that search the book.
-func Search() string { return In(i18n.Locale()).Search() }
+func Search() string {
+	return i18n.Say(func(l string) string { return In(l).Search() })
+}
 
 // Search says "Search"
 // in the language of msgs.
@@ -538,7 +606,9 @@ func (msgs Messages) Search() string {
 // in the language the app shows.
 //
 // The tooltip of the toolbar button that opens the search panel.
-func SearchTip() string { return In(i18n.Locale()).SearchTip() }
+func SearchTip() string {
+	return i18n.Say(func(l string) string { return In(l).SearchTip() })
+}
 
 // SearchTip says "Search this book (⌘F)"
 // in the language of msgs.
@@ -552,7 +622,9 @@ func (msgs Messages) SearchTip() string {
 // in the language the app shows.
 //
 // The round control in the toolbar that bookmarks the page.
-func AddBookmark() string { return In(i18n.Locale()).AddBookmark() }
+func AddBookmark() string {
+	return i18n.Say(func(l string) string { return In(l).AddBookmark() })
+}
 
 // AddBookmark says "Add Bookmark"
 // in the language of msgs.
@@ -566,7 +638,9 @@ func (msgs Messages) AddBookmark() string {
 // in the language the app shows.
 //
 // The ribbon's tooltip while the page is not bookmarked.
-func AddBookmarkTip() string { return In(i18n.Locale()).AddBookmarkTip() }
+func AddBookmarkTip() string {
+	return i18n.Say(func(l string) string { return In(l).AddBookmarkTip() })
+}
 
 // AddBookmarkTip says "Add Bookmark (⌘D)"
 // in the language of msgs.
@@ -580,7 +654,9 @@ func (msgs Messages) AddBookmarkTip() string {
 // in the language the app shows.
 //
 // The ribbon's tooltip while the page is bookmarked.
-func RemoveBookmarkTip() string { return In(i18n.Locale()).RemoveBookmarkTip() }
+func RemoveBookmarkTip() string {
+	return i18n.Say(func(l string) string { return In(l).RemoveBookmarkTip() })
+}
 
 // RemoveBookmarkTip says "Remove Bookmark (⌘D)"
 // in the language of msgs.
@@ -594,7 +670,9 @@ func (msgs Messages) RemoveBookmarkTip() string {
 // in the language the app shows.
 //
 // The popover of the display settings and its toolbar button.
-func ThemesSettings() string { return In(i18n.Locale()).ThemesSettings() }
+func ThemesSettings() string {
+	return i18n.Say(func(l string) string { return In(l).ThemesSettings() })
+}
 
 // ThemesSettings says "Themes & Settings"
 // in the language of msgs.
@@ -608,7 +686,9 @@ func (msgs Messages) ThemesSettings() string {
 // in the language the app shows.
 //
 // The display settings: the A that makes the text smaller.
-func SettingsSmallerText() string { return In(i18n.Locale()).SettingsSmallerText() }
+func SettingsSmallerText() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSmallerText() })
+}
 
 // SettingsSmallerText says "Smaller text"
 // in the language of msgs.
@@ -622,7 +702,9 @@ func (msgs Messages) SettingsSmallerText() string {
 // in the language the app shows.
 //
 // The display settings: the A that makes the text larger.
-func SettingsLargerText() string { return In(i18n.Locale()).SettingsLargerText() }
+func SettingsLargerText() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLargerText() })
+}
 
 // SettingsLargerText says "Larger text"
 // in the language of msgs.
@@ -636,7 +718,9 @@ func (msgs Messages) SettingsLargerText() string {
 // in the language the app shows.
 //
 // The display settings: the heading over the row of reading sizes.
-func SettingsAppearance() string { return In(i18n.Locale()).SettingsAppearance() }
+func SettingsAppearance() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAppearance() })
+}
 
 // SettingsAppearance says "Appearance"
 // in the language of msgs.
@@ -650,7 +734,9 @@ func (msgs Messages) SettingsAppearance() string {
 // in the language the app shows.
 //
 // The display settings: the control that opens the detailed settings.
-func SettingsCustomize() string { return In(i18n.Locale()).SettingsCustomize() }
+func SettingsCustomize() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsCustomize() })
+}
 
 // SettingsCustomize says "Customize"
 // in the language of msgs.
@@ -664,7 +750,9 @@ func (msgs Messages) SettingsCustomize() string {
 // in the language the app shows.
 //
 // The detailed display settings: the font size.
-func SettingsSize() string { return In(i18n.Locale()).SettingsSize() }
+func SettingsSize() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSize() })
+}
 
 // SettingsSize says "Size"
 // in the language of msgs.
@@ -678,7 +766,9 @@ func (msgs Messages) SettingsSize() string {
 // in the language the app shows.
 //
 // The detailed display settings: the space between lines.
-func SettingsLeading() string { return In(i18n.Locale()).SettingsLeading() }
+func SettingsLeading() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLeading() })
+}
 
 // SettingsLeading says "Leading"
 // in the language of msgs.
@@ -692,7 +782,9 @@ func (msgs Messages) SettingsLeading() string {
 // in the language the app shows.
 //
 // The detailed display settings: the page's margins.
-func SettingsMargins() string { return In(i18n.Locale()).SettingsMargins() }
+func SettingsMargins() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsMargins() })
+}
 
 // SettingsMargins says "Margins"
 // in the language of msgs.
@@ -706,7 +798,9 @@ func (msgs Messages) SettingsMargins() string {
 // in the language the app shows.
 //
 // The detailed display settings: the face the book is set in.
-func SettingsTypeface() string { return In(i18n.Locale()).SettingsTypeface() }
+func SettingsTypeface() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTypeface() })
+}
 
 // SettingsTypeface says "Typeface"
 // in the language of msgs.
@@ -720,7 +814,9 @@ func (msgs Messages) SettingsTypeface() string {
 // in the language the app shows.
 //
 // The face with serifs.
-func SettingsSerif() string { return In(i18n.Locale()).SettingsSerif() }
+func SettingsSerif() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSerif() })
+}
 
 // SettingsSerif says "Serif"
 // in the language of msgs.
@@ -734,7 +830,9 @@ func (msgs Messages) SettingsSerif() string {
 // in the language the app shows.
 //
 // The face without serifs.
-func SettingsSans() string { return In(i18n.Locale()).SettingsSans() }
+func SettingsSans() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsSans() })
+}
 
 // SettingsSans says "Sans"
 // in the language of msgs.
@@ -748,7 +846,9 @@ func (msgs Messages) SettingsSans() string {
 // in the language the app shows.
 //
 // The detailed display settings: how the lines are aligned.
-func SettingsAlignment() string { return In(i18n.Locale()).SettingsAlignment() }
+func SettingsAlignment() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsAlignment() })
+}
 
 // SettingsAlignment says "Alignment"
 // in the language of msgs.
@@ -762,7 +862,9 @@ func (msgs Messages) SettingsAlignment() string {
 // in the language the app shows.
 //
 // Lines aligned at both ends.
-func SettingsJustified() string { return In(i18n.Locale()).SettingsJustified() }
+func SettingsJustified() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsJustified() })
+}
 
 // SettingsJustified says "Justified"
 // in the language of msgs.
@@ -776,7 +878,9 @@ func (msgs Messages) SettingsJustified() string {
 // in the language the app shows.
 //
 // Lines aligned at the left end only.
-func SettingsLeft() string { return In(i18n.Locale()).SettingsLeft() }
+func SettingsLeft() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsLeft() })
+}
 
 // SettingsLeft says "Left"
 // in the language of msgs.
@@ -790,7 +894,9 @@ func (msgs Messages) SettingsLeft() string {
 // in the language the app shows.
 //
 // The detailed display settings: whether a wide window shows two pages.
-func SettingsTwoPages() string { return In(i18n.Locale()).SettingsTwoPages() }
+func SettingsTwoPages() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTwoPages() })
+}
 
 // SettingsTwoPages says "Two Pages"
 // in the language of msgs.
@@ -805,7 +911,9 @@ func (msgs Messages) SettingsTwoPages() string {
 //
 // The detailed display settings: whether the book scrolls instead of
 // turning pages.
-func SettingsScrolling() string { return In(i18n.Locale()).SettingsScrolling() }
+func SettingsScrolling() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsScrolling() })
+}
 
 // SettingsScrolling says "Scrolling"
 // in the language of msgs.
@@ -820,7 +928,9 @@ func (msgs Messages) SettingsScrolling() string {
 // in the language the app shows.
 //
 // The detailed display settings: how one page gives way to the next.
-func SettingsTurn() string { return In(i18n.Locale()).SettingsTurn() }
+func SettingsTurn() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTurn() })
+}
 
 // SettingsTurn says "Page Turn"
 // in the language of msgs.
@@ -834,7 +944,9 @@ func (msgs Messages) SettingsTurn() string {
 // in the language the app shows.
 //
 // Pages slide across the sheet as they turn.
-func SettingsTurnSlide() string { return In(i18n.Locale()).SettingsTurnSlide() }
+func SettingsTurnSlide() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTurnSlide() })
+}
 
 // SettingsTurnSlide says "Slide"
 // in the language of msgs.
@@ -848,7 +960,9 @@ func (msgs Messages) SettingsTurnSlide() string {
 // in the language the app shows.
 //
 // One page dissolves into the next without moving.
-func SettingsTurnFade() string { return In(i18n.Locale()).SettingsTurnFade() }
+func SettingsTurnFade() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsTurnFade() })
+}
 
 // SettingsTurnFade says "Fade"
 // in the language of msgs.
@@ -858,55 +972,13 @@ func (msgs Messages) SettingsTurnFade() string {
 	return Catalog.Format(msgs.locale, "settingsTurnFade", nil)
 }
 
-// SettingsTiles says "Tile Drawing"
-// in the language the app shows.
-//
-// The detailed display settings: where the scrolling column's tiles are
-// rastered.
-func SettingsTiles() string { return In(i18n.Locale()).SettingsTiles() }
-
-// SettingsTiles says "Tile Drawing"
-// in the language of msgs.
-//
-// The detailed display settings: where the scrolling column's tiles are
-// rastered.
-func (msgs Messages) SettingsTiles() string {
-	return Catalog.Format(msgs.locale, "settingsTiles", nil)
-}
-
-// SettingsTilesWorker says "Worker"
-// in the language the app shows.
-//
-// The window's own thread draws the tiles offscreen, in software.
-func SettingsTilesWorker() string { return In(i18n.Locale()).SettingsTilesWorker() }
-
-// SettingsTilesWorker says "Worker"
-// in the language of msgs.
-//
-// The window's own thread draws the tiles offscreen, in software.
-func (msgs Messages) SettingsTilesWorker() string {
-	return Catalog.Format(msgs.locale, "settingsTilesWorker", nil)
-}
-
-// SettingsTilesGPU says "GPU"
-// in the language the app shows.
-//
-// The renderer draws the tiles into a canvas of its own, on the GPU.
-func SettingsTilesGPU() string { return In(i18n.Locale()).SettingsTilesGPU() }
-
-// SettingsTilesGPU says "GPU"
-// in the language of msgs.
-//
-// The renderer draws the tiles into a canvas of its own, on the GPU.
-func (msgs Messages) SettingsTilesGPU() string {
-	return Catalog.Format(msgs.locale, "settingsTilesGPU", nil)
-}
-
 // SettingsReset says "Reset to Defaults"
 // in the language the app shows.
 //
 // The detailed display settings: the button that restores every choice.
-func SettingsReset() string { return In(i18n.Locale()).SettingsReset() }
+func SettingsReset() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsReset() })
+}
 
 // SettingsReset says "Reset to Defaults"
 // in the language of msgs.
@@ -920,7 +992,9 @@ func (msgs Messages) SettingsReset() string {
 // in the language the app shows.
 //
 // The name of the reading paper that keeps the book's own colours.
-func ThemeOriginal() string { return In(i18n.Locale()).ThemeOriginal() }
+func ThemeOriginal() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeOriginal() })
+}
 
 // ThemeOriginal says "Original"
 // in the language of msgs.
@@ -934,7 +1008,9 @@ func (msgs Messages) ThemeOriginal() string {
 // in the language the app shows.
 //
 // The name of a reading paper.
-func ThemeQuiet() string { return In(i18n.Locale()).ThemeQuiet() }
+func ThemeQuiet() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeQuiet() })
+}
 
 // ThemeQuiet says "Quiet"
 // in the language of msgs.
@@ -948,7 +1024,9 @@ func (msgs Messages) ThemeQuiet() string {
 // in the language the app shows.
 //
 // The name of a reading paper.
-func ThemePaper() string { return In(i18n.Locale()).ThemePaper() }
+func ThemePaper() string {
+	return i18n.Say(func(l string) string { return In(l).ThemePaper() })
+}
 
 // ThemePaper says "Paper"
 // in the language of msgs.
@@ -962,7 +1040,9 @@ func (msgs Messages) ThemePaper() string {
 // in the language the app shows.
 //
 // The name of a reading paper.
-func ThemeBold() string { return In(i18n.Locale()).ThemeBold() }
+func ThemeBold() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeBold() })
+}
 
 // ThemeBold says "Bold"
 // in the language of msgs.
@@ -976,7 +1056,9 @@ func (msgs Messages) ThemeBold() string {
 // in the language the app shows.
 //
 // The name of a reading paper.
-func ThemeCalm() string { return In(i18n.Locale()).ThemeCalm() }
+func ThemeCalm() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeCalm() })
+}
 
 // ThemeCalm says "Calm"
 // in the language of msgs.
@@ -990,7 +1072,9 @@ func (msgs Messages) ThemeCalm() string {
 // in the language the app shows.
 //
 // The name of a reading paper.
-func ThemeFocus() string { return In(i18n.Locale()).ThemeFocus() }
+func ThemeFocus() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeFocus() })
+}
 
 // ThemeFocus says "Focus"
 // in the language of msgs.
@@ -1004,7 +1088,9 @@ func (msgs Messages) ThemeFocus() string {
 // in the language the app shows.
 //
 // The accessibility label of the library's search field.
-func LibrarySearchLabel() string { return In(i18n.Locale()).LibrarySearchLabel() }
+func LibrarySearchLabel() string {
+	return i18n.Say(func(l string) string { return In(l).LibrarySearchLabel() })
+}
 
 // LibrarySearchLabel says "Search the library"
 // in the language of msgs.
@@ -1018,7 +1104,9 @@ func (msgs Messages) LibrarySearchLabel() string {
 // in the language the app shows.
 //
 // The placeholder of the library's search field.
-func LibrarySearchPlaceholder() string { return In(i18n.Locale()).LibrarySearchPlaceholder() }
+func LibrarySearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).LibrarySearchPlaceholder() })
+}
 
 // LibrarySearchPlaceholder says "Search library"
 // in the language of msgs.
@@ -1032,7 +1120,9 @@ func (msgs Messages) LibrarySearchPlaceholder() string {
 // in the language the app shows.
 //
 // The hint on the library's search screen while no query is typed.
-func LibrarySearchHint() string { return In(i18n.Locale()).LibrarySearchHint() }
+func LibrarySearchHint() string {
+	return i18n.Say(func(l string) string { return In(l).LibrarySearchHint() })
+}
 
 // LibrarySearchHint says "Type a title or an author to find a book on the shelf"
 // in the language of msgs.
@@ -1046,7 +1136,9 @@ func (msgs Messages) LibrarySearchHint() string {
 // in the language the app shows.
 //
 // What the phone's home screen says when no book has been started.
-func HomeNothingInProgress() string { return In(i18n.Locale()).HomeNothingInProgress() }
+func HomeNothingInProgress() string {
+	return i18n.Say(func(l string) string { return In(l).HomeNothingInProgress() })
+}
 
 // HomeNothingInProgress says "Nothing in progress — pick a book in your library"
 // in the language of msgs.
@@ -1060,7 +1152,9 @@ func (msgs Messages) HomeNothingInProgress() string {
 // in the language the app shows.
 //
 // The label of a sheet's or panel's close button.
-func Close() string { return In(i18n.Locale()).Close() }
+func Close() string {
+	return i18n.Say(func(l string) string { return In(l).Close() })
+}
 
 // Close says "Close"
 // in the language of msgs.
@@ -1074,7 +1168,9 @@ func (msgs Messages) Close() string {
 // in the language the app shows.
 //
 // The source list row and the title of the library's home page.
-func SidebarHome() string { return In(i18n.Locale()).SidebarHome() }
+func SidebarHome() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarHome() })
+}
 
 // SidebarHome says "Home"
 // in the language of msgs.
@@ -1088,7 +1184,9 @@ func (msgs Messages) SidebarHome() string {
 // in the language the app shows.
 //
 // The source list row that imports a folder of books onto the shelf.
-func SidebarShelfFolder() string { return In(i18n.Locale()).SidebarShelfFolder() }
+func SidebarShelfFolder() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarShelfFolder() })
+}
 
 // SidebarShelfFolder says "Import Folder"
 // in the language of msgs.
@@ -1102,7 +1200,9 @@ func (msgs Messages) SidebarShelfFolder() string {
 // in the language the app shows.
 //
 // The heading over the library's filters in the source list.
-func SidebarLibraryHeading() string { return In(i18n.Locale()).SidebarLibraryHeading() }
+func SidebarLibraryHeading() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarLibraryHeading() })
+}
 
 // SidebarLibraryHeading says "Library"
 // in the language of msgs.
@@ -1116,7 +1216,9 @@ func (msgs Messages) SidebarLibraryHeading() string {
 // in the language the app shows.
 //
 // The source list row and the title that show every book.
-func SidebarAll() string { return In(i18n.Locale()).SidebarAll() }
+func SidebarAll() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarAll() })
+}
 
 // SidebarAll says "All"
 // in the language of msgs.
@@ -1130,7 +1232,9 @@ func (msgs Messages) SidebarAll() string {
 // in the language the app shows.
 //
 // The source list row and the title that show the books being read.
-func SidebarReading() string { return In(i18n.Locale()).SidebarReading() }
+func SidebarReading() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarReading() })
+}
 
 // SidebarReading says "Reading"
 // in the language of msgs.
@@ -1145,7 +1249,9 @@ func (msgs Messages) SidebarReading() string {
 //
 // The source list row, the title and the figure that count the books read
 // to the end.
-func SidebarFinished() string { return In(i18n.Locale()).SidebarFinished() }
+func SidebarFinished() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarFinished() })
+}
 
 // SidebarFinished says "Finished"
 // in the language of msgs.
@@ -1160,7 +1266,9 @@ func (msgs Messages) SidebarFinished() string {
 // in the language the app shows.
 //
 // The heading over the collections in the source list.
-func SidebarCollections() string { return In(i18n.Locale()).SidebarCollections() }
+func SidebarCollections() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarCollections() })
+}
 
 // SidebarCollections says "My Collections"
 // in the language of msgs.
@@ -1174,7 +1282,9 @@ func (msgs Messages) SidebarCollections() string {
 // in the language the app shows.
 //
 // The source list row of the reader's own books.
-func SidebarMyBooks() string { return In(i18n.Locale()).SidebarMyBooks() }
+func SidebarMyBooks() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarMyBooks() })
+}
 
 // SidebarMyBooks says "My Books"
 // in the language of msgs.
@@ -1188,7 +1298,9 @@ func (msgs Messages) SidebarMyBooks() string {
 // in the language the app shows.
 //
 // The source list row of the books added last.
-func SidebarRecent() string { return In(i18n.Locale()).SidebarRecent() }
+func SidebarRecent() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarRecent() })
+}
 
 // SidebarRecent says "Recently Added"
 // in the language of msgs.
@@ -1202,7 +1314,9 @@ func (msgs Messages) SidebarRecent() string {
 // in the language the app shows.
 //
 // The source list row that makes a collection.
-func SidebarNewCollection() string { return In(i18n.Locale()).SidebarNewCollection() }
+func SidebarNewCollection() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarNewCollection() })
+}
 
 // SidebarNewCollection says "New Collection"
 // in the language of msgs.
@@ -1216,7 +1330,9 @@ func (msgs Messages) SidebarNewCollection() string {
 // in the language the app shows.
 //
 // The name at the foot of the source list: who is reading, on this machine.
-func LocalReader() string { return In(i18n.Locale()).LocalReader() }
+func LocalReader() string {
+	return i18n.Say(func(l string) string { return In(l).LocalReader() })
+}
 
 // LocalReader says "Local Reader"
 // in the language of msgs.
@@ -1230,7 +1346,9 @@ func (msgs Messages) LocalReader() string {
 // in the language the app shows.
 //
 // The title of the home page's band of part-read books.
-func ContinueReading() string { return In(i18n.Locale()).ContinueReading() }
+func ContinueReading() string {
+	return i18n.Say(func(l string) string { return In(l).ContinueReading() })
+}
 
 // ContinueReading says "Continue Reading"
 // in the language of msgs.
@@ -1244,7 +1362,9 @@ func (msgs Messages) ContinueReading() string {
 // in the language the app shows.
 //
 // The caption under the band of part-read books.
-func BooksInProgress(count int) string { return In(i18n.Locale()).BooksInProgress(count) }
+func BooksInProgress(count int) string {
+	return i18n.Say(func(l string) string { return In(l).BooksInProgress(count) })
+}
 
 // BooksInProgress says "{count, plural, =0 {No books in progress} one {# book in progress} other {# books in progress}}"
 // in the language of msgs.
@@ -1258,7 +1378,9 @@ func (msgs Messages) BooksInProgress(count int) string {
 // in the language the app shows.
 //
 // The title of the home page's band of every book.
-func AllBooks() string { return In(i18n.Locale()).AllBooks() }
+func AllBooks() string {
+	return i18n.Say(func(l string) string { return In(l).AllBooks() })
+}
 
 // AllBooks says "All Books"
 // in the language of msgs.
@@ -1273,7 +1395,9 @@ func (msgs Messages) AllBooks() string {
 //
 // The accessibility label of the small ring that counts the week's reading
 // days.
-func WeekRing() string { return In(i18n.Locale()).WeekRing() }
+func WeekRing() string {
+	return i18n.Say(func(l string) string { return In(l).WeekRing() })
+}
 
 // WeekRing says "This Week"
 // in the language of msgs.
@@ -1288,7 +1412,9 @@ func (msgs Messages) WeekRing() string {
 // in the language the app shows.
 //
 // The tooltip of the small ring that counts the week's reading days.
-func WeekRingTip(days int, goal int) string { return In(i18n.Locale()).WeekRingTip(days, goal) }
+func WeekRingTip(days int, goal int) string {
+	return i18n.Say(func(l string) string { return In(l).WeekRingTip(days, goal) })
+}
 
 // WeekRingTip says "Read {days} of {goal} days this week"
 // in the language of msgs.
@@ -1303,7 +1429,9 @@ func (msgs Messages) WeekRingTip(days int, goal int) string {
 //
 // The home page's title while neither the folder nor an opened book gives
 // it any.
-func HomeEmptyTitle() string { return In(i18n.Locale()).HomeEmptyTitle() }
+func HomeEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).HomeEmptyTitle() })
+}
 
 // HomeEmptyTitle says "No books here yet"
 // in the language of msgs.
@@ -1318,7 +1446,9 @@ func (msgs Messages) HomeEmptyTitle() string {
 // in the language the app shows.
 //
 // What to do when the home page has no books.
-func HomeEmptyHint() string { return In(i18n.Locale()).HomeEmptyHint() }
+func HomeEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).HomeEmptyHint() })
+}
 
 // HomeEmptyHint says "Open an EPUB or TXT book: it lands on your shelf."
 // in the language of msgs.
@@ -1332,7 +1462,9 @@ func (msgs Messages) HomeEmptyHint() string {
 // in the language the app shows.
 //
 // The button that imports a folder of books onto the shelf.
-func ChooseFolder() string { return In(i18n.Locale()).ChooseFolder() }
+func ChooseFolder() string {
+	return i18n.Say(func(l string) string { return In(l).ChooseFolder() })
+}
 
 // ChooseFolder says "Import Folder"
 // in the language of msgs.
@@ -1347,7 +1479,9 @@ func (msgs Messages) ChooseFolder() string {
 //
 // The accessibility label of the small control that orders a band of
 // covers.
-func Sort() string { return In(i18n.Locale()).Sort() }
+func Sort() string {
+	return i18n.Say(func(l string) string { return In(l).Sort() })
+}
 
 // Sort says "Sort"
 // in the language of msgs.
@@ -1362,7 +1496,9 @@ func (msgs Messages) Sort() string {
 // in the language the app shows.
 //
 // The tooltip of the small control that orders a band of covers.
-func SortTip() string { return In(i18n.Locale()).SortTip() }
+func SortTip() string {
+	return i18n.Say(func(l string) string { return In(l).SortTip() })
+}
 
 // SortTip says "Sort by last read, or by title"
 // in the language of msgs.
@@ -1377,7 +1513,9 @@ func (msgs Messages) SortTip() string {
 //
 // The accessibility label of the line that shows how far into a book the
 // reader got.
-func ProgressLabel(title string) string { return In(i18n.Locale()).ProgressLabel(title) }
+func ProgressLabel(title string) string {
+	return i18n.Say(func(l string) string { return In(l).ProgressLabel(title) })
+}
 
 // ProgressLabel says "{title} progress"
 // in the language of msgs.
@@ -1392,7 +1530,9 @@ func (msgs Messages) ProgressLabel(title string) string {
 // in the language the app shows.
 //
 // The heading of the reading goals, and the heading of their settings.
-func GoalsTitle() string { return In(i18n.Locale()).GoalsTitle() }
+func GoalsTitle() string {
+	return i18n.Say(func(l string) string { return In(l).GoalsTitle() })
+}
 
 // GoalsTitle says "Reading Goals"
 // in the language of msgs.
@@ -1406,7 +1546,9 @@ func (msgs Messages) GoalsTitle() string {
 // in the language the app shows.
 //
 // The caption under the heading of the reading goals.
-func GoalsHint() string { return In(i18n.Locale()).GoalsHint() }
+func GoalsHint() string {
+	return i18n.Say(func(l string) string { return In(l).GoalsHint() })
+}
 
 // GoalsHint says "Read a little every day and watch the year fill up."
 // in the language of msgs.
@@ -1420,7 +1562,9 @@ func (msgs Messages) GoalsHint() string {
 // in the language the app shows.
 //
 // The accessibility label of the control that opens the goals' settings.
-func GoalsSettings() string { return In(i18n.Locale()).GoalsSettings() }
+func GoalsSettings() string {
+	return i18n.Say(func(l string) string { return In(l).GoalsSettings() })
+}
 
 // GoalsSettings says "Reading Goal Settings"
 // in the language of msgs.
@@ -1434,7 +1578,9 @@ func (msgs Messages) GoalsSettings() string {
 // in the language the app shows.
 //
 // The tooltip of the control that opens the goals' settings.
-func GoalsSettingsTip() string { return In(i18n.Locale()).GoalsSettingsTip() }
+func GoalsSettingsTip() string {
+	return i18n.Say(func(l string) string { return In(l).GoalsSettingsTip() })
+}
 
 // GoalsSettingsTip says "Set reading goals"
 // in the language of msgs.
@@ -1448,7 +1594,9 @@ func (msgs Messages) GoalsSettingsTip() string {
 // in the language the app shows.
 //
 // The accessibility label of the control that copies the reading record.
-func ShareRecord() string { return In(i18n.Locale()).ShareRecord() }
+func ShareRecord() string {
+	return i18n.Say(func(l string) string { return In(l).ShareRecord() })
+}
 
 // ShareRecord says "Share Reading Record"
 // in the language of msgs.
@@ -1462,7 +1610,9 @@ func (msgs Messages) ShareRecord() string {
 // in the language the app shows.
 //
 // The tooltip of the control that copies the reading record.
-func ShareRecordTip() string { return In(i18n.Locale()).ShareRecordTip() }
+func ShareRecordTip() string {
+	return i18n.Say(func(l string) string { return In(l).ShareRecordTip() })
+}
 
 // ShareRecordTip says "Copy the reading record"
 // in the language of msgs.
@@ -1476,7 +1626,9 @@ func (msgs Messages) ShareRecordTip() string {
 // in the language the app shows.
 //
 // The accessibility label of the big ring of the year's reading.
-func YearGoalLabel() string { return In(i18n.Locale()).YearGoalLabel() }
+func YearGoalLabel() string {
+	return i18n.Say(func(l string) string { return In(l).YearGoalLabel() })
+}
 
 // YearGoalLabel says "Yearly reading goal"
 // in the language of msgs.
@@ -1490,7 +1642,9 @@ func (msgs Messages) YearGoalLabel() string {
 // in the language the app shows.
 //
 // The books aimed at this year, under the number finished.
-func GoalOfBooks(goal int) string { return In(i18n.Locale()).GoalOfBooks(goal) }
+func GoalOfBooks(goal int) string {
+	return i18n.Say(func(l string) string { return In(l).GoalOfBooks(goal) })
+}
 
 // GoalOfBooks says "/ {goal} books"
 // in the language of msgs.
@@ -1504,7 +1658,9 @@ func (msgs Messages) GoalOfBooks(goal int) string {
 // in the language the app shows.
 //
 // What the number in the big ring counts.
-func FinishedThisYear() string { return In(i18n.Locale()).FinishedThisYear() }
+func FinishedThisYear() string {
+	return i18n.Say(func(l string) string { return In(l).FinishedThisYear() })
+}
 
 // FinishedThisYear says "Finished this year"
 // in the language of msgs.
@@ -1518,7 +1674,9 @@ func (msgs Messages) FinishedThisYear() string {
 // in the language the app shows.
 //
 // The figure of the reading days under the big ring.
-func StatDays() string { return In(i18n.Locale()).StatDays() }
+func StatDays() string {
+	return i18n.Say(func(l string) string { return In(l).StatDays() })
+}
 
 // StatDays says "Days read"
 // in the language of msgs.
@@ -1532,7 +1690,9 @@ func (msgs Messages) StatDays() string {
 // in the language the app shows.
 //
 // The figure of the days read in a row under the big ring.
-func StatStreak() string { return In(i18n.Locale()).StatStreak() }
+func StatStreak() string {
+	return i18n.Say(func(l string) string { return In(l).StatStreak() })
+}
 
 // StatStreak says "Day streak"
 // in the language of msgs.
@@ -1546,7 +1706,9 @@ func (msgs Messages) StatStreak() string {
 // in the language the app shows.
 //
 // A number of days, as a figure of the reading record shows it.
-func UnitDays(count int) string { return In(i18n.Locale()).UnitDays(count) }
+func UnitDays(count int) string {
+	return i18n.Say(func(l string) string { return In(l).UnitDays(count) })
+}
 
 // UnitDays says "{count, plural, one {# day} other {# days}}"
 // in the language of msgs.
@@ -1560,7 +1722,9 @@ func (msgs Messages) UnitDays(count int) string {
 // in the language the app shows.
 //
 // A number of books, as a figure of the reading record shows it.
-func UnitBooks(count int) string { return In(i18n.Locale()).UnitBooks(count) }
+func UnitBooks(count int) string {
+	return i18n.Say(func(l string) string { return In(l).UnitBooks(count) })
+}
 
 // UnitBooks says "{count, plural, one {# book} other {# books}}"
 // in the language of msgs.
@@ -1574,7 +1738,9 @@ func (msgs Messages) UnitBooks(count int) string {
 // in the language the app shows.
 //
 // The note the goals card carries after it copied the reading record.
-func RecordCopied() string { return In(i18n.Locale()).RecordCopied() }
+func RecordCopied() string {
+	return i18n.Say(func(l string) string { return In(l).RecordCopied() })
+}
 
 // RecordCopied says "Reading record copied"
 // in the language of msgs.
@@ -1588,7 +1754,9 @@ func (msgs Messages) RecordCopied() string {
 // in the language the app shows.
 //
 // The books-a-year goal in the goals' settings.
-func GoalBooksLabel() string { return In(i18n.Locale()).GoalBooksLabel() }
+func GoalBooksLabel() string {
+	return i18n.Say(func(l string) string { return In(l).GoalBooksLabel() })
+}
 
 // GoalBooksLabel says "Books a year"
 // in the language of msgs.
@@ -1602,7 +1770,9 @@ func (msgs Messages) GoalBooksLabel() string {
 // in the language the app shows.
 //
 // The days-a-week goal in the goals' settings.
-func GoalDaysLabel() string { return In(i18n.Locale()).GoalDaysLabel() }
+func GoalDaysLabel() string {
+	return i18n.Say(func(l string) string { return In(l).GoalDaysLabel() })
+}
 
 // GoalDaysLabel says "Days a week"
 // in the language of msgs.
@@ -1616,7 +1786,9 @@ func (msgs Messages) GoalDaysLabel() string {
 // in the language the app shows.
 //
 // The accessibility label of one choice of the days-a-week goal.
-func GoalDaysCell(count int) string { return In(i18n.Locale()).GoalDaysCell(count) }
+func GoalDaysCell(count int) string {
+	return i18n.Say(func(l string) string { return In(l).GoalDaysCell(count) })
+}
 
 // GoalDaysCell says "{count, plural, one {# day a week} other {# days a week}}"
 // in the language of msgs.
@@ -1630,7 +1802,9 @@ func (msgs Messages) GoalDaysCell(count int) string {
 // in the language the app shows.
 //
 // The accessibility label of one choice of the books-a-year goal.
-func GoalBooksCell(count int) string { return In(i18n.Locale()).GoalBooksCell(count) }
+func GoalBooksCell(count int) string {
+	return i18n.Say(func(l string) string { return In(l).GoalBooksCell(count) })
+}
 
 // GoalBooksCell says "{count, plural, one {# book a year} other {# books a year}}"
 // in the language of msgs.
@@ -1645,7 +1819,7 @@ func (msgs Messages) GoalBooksCell(count int) string {
 //
 // The reading record put on the clipboard.
 func ShareRecordText(books int, goal int, days int, goalDays int, total int, streak int) string {
-	return In(i18n.Locale()).ShareRecordText(books, goal, days, goalDays, total, streak)
+	return i18n.Say(func(l string) string { return In(l).ShareRecordText(books, goal, days, goalDays, total, streak) })
 }
 
 // ShareRecordText says "Quire reading record: finished {books} of {goal} books this year, read {days} of {goalDays} days this week, {total} d…"
@@ -1660,7 +1834,9 @@ func (msgs Messages) ShareRecordText(books int, goal int, days int, goalDays int
 // in the language the app shows.
 //
 // The caption under the home page's title while the library holds no book.
-func LibraryEmptyLine() string { return In(i18n.Locale()).LibraryEmptyLine() }
+func LibraryEmptyLine() string {
+	return i18n.Say(func(l string) string { return In(l).LibraryEmptyLine() })
+}
 
 // LibraryEmptyLine says "Open an EPUB or TXT: it lands on your shelf"
 // in the language of msgs.
@@ -1674,7 +1850,9 @@ func (msgs Messages) LibraryEmptyLine() string {
 // in the language the app shows.
 //
 // The caption under the home page's title: how many books it holds.
-func LibraryCount(count int) string { return In(i18n.Locale()).LibraryCount(count) }
+func LibraryCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).LibraryCount(count) })
+}
 
 // LibraryCount says "{count, plural, one {# book} other {# books}}"
 // in the language of msgs.
@@ -1688,7 +1866,9 @@ func (msgs Messages) LibraryCount(count int) string {
 // in the language the app shows.
 //
 // The reader's message while the page is being typeset.
-func LayingOut() string { return In(i18n.Locale()).LayingOut() }
+func LayingOut() string {
+	return i18n.Say(func(l string) string { return In(l).LayingOut() })
+}
 
 // LayingOut says "Laying out…"
 // in the language of msgs.
@@ -1702,7 +1882,9 @@ func (msgs Messages) LayingOut() string {
 // in the language the app shows.
 //
 // The reader's message while no book is open.
-func ReaderEmptyHint() string { return In(i18n.Locale()).ReaderEmptyHint() }
+func ReaderEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ReaderEmptyHint() })
+}
 
 // ReaderEmptyHint says "Choose Open… to read an EPUB or TXT"
 // in the language of msgs.
@@ -1717,7 +1899,9 @@ func (msgs Messages) ReaderEmptyHint() string {
 //
 // The book window's message while the file is being read, before its first
 // page.
-func OpeningBook() string { return In(i18n.Locale()).OpeningBook() }
+func OpeningBook() string {
+	return i18n.Say(func(l string) string { return In(l).OpeningBook() })
+}
 
 // OpeningBook says "Opening…"
 // in the language of msgs.
@@ -1732,7 +1916,9 @@ func (msgs Messages) OpeningBook() string {
 // in the language the app shows.
 //
 // The accessibility label of the page of the open book.
-func PageLabel() string { return In(i18n.Locale()).PageLabel() }
+func PageLabel() string {
+	return i18n.Say(func(l string) string { return In(l).PageLabel() })
+}
 
 // PageLabel says "Book page"
 // in the language of msgs.
@@ -1747,7 +1933,9 @@ func (msgs Messages) PageLabel() string {
 //
 // The accessibility label of the page's left edge, which goes back to the
 // library.
-func BackToLibrary() string { return In(i18n.Locale()).BackToLibrary() }
+func BackToLibrary() string {
+	return i18n.Say(func(l string) string { return In(l).BackToLibrary() })
+}
 
 // BackToLibrary says "Back to Library"
 // in the language of msgs.
@@ -1762,7 +1950,9 @@ func (msgs Messages) BackToLibrary() string {
 // in the language the app shows.
 //
 // The tooltip of the page's left edge, which goes back to the library.
-func BackToLibraryTip() string { return In(i18n.Locale()).BackToLibraryTip() }
+func BackToLibraryTip() string {
+	return i18n.Say(func(l string) string { return In(l).BackToLibraryTip() })
+}
 
 // BackToLibraryTip says "Back to the library (Esc)"
 // in the language of msgs.
@@ -1777,7 +1967,9 @@ func (msgs Messages) BackToLibraryTip() string {
 //
 // The accessibility label of the folio's back chevron, which returns to the
 // place the reader jumped from.
-func NavBack() string { return In(i18n.Locale()).NavBack() }
+func NavBack() string {
+	return i18n.Say(func(l string) string { return In(l).NavBack() })
+}
 
 // NavBack says "Back"
 // in the language of msgs.
@@ -1793,7 +1985,9 @@ func (msgs Messages) NavBack() string {
 //
 // The tooltip of the folio's back chevron, which returns to the place the
 // reader jumped from.
-func NavBackTip() string { return In(i18n.Locale()).NavBackTip() }
+func NavBackTip() string {
+	return i18n.Say(func(l string) string { return In(l).NavBackTip() })
+}
 
 // NavBackTip says "Back (⌘[)"
 // in the language of msgs.
@@ -1809,7 +2003,9 @@ func (msgs Messages) NavBackTip() string {
 //
 // The accessibility label of the folio's forward chevron, which returns to
 // a place the reader stepped back from.
-func NavForward() string { return In(i18n.Locale()).NavForward() }
+func NavForward() string {
+	return i18n.Say(func(l string) string { return In(l).NavForward() })
+}
 
 // NavForward says "Forward"
 // in the language of msgs.
@@ -1825,7 +2021,9 @@ func (msgs Messages) NavForward() string {
 //
 // The tooltip of the folio's forward chevron, which returns to a place the
 // reader stepped back from.
-func NavForwardTip() string { return In(i18n.Locale()).NavForwardTip() }
+func NavForwardTip() string {
+	return i18n.Say(func(l string) string { return In(l).NavForwardTip() })
+}
 
 // NavForwardTip says "Forward (⌘])"
 // in the language of msgs.
@@ -1840,7 +2038,9 @@ func (msgs Messages) NavForwardTip() string {
 // in the language the app shows.
 //
 // The note the folio carries after the selection was copied.
-func SelectionCopied(count int) string { return In(i18n.Locale()).SelectionCopied(count) }
+func SelectionCopied(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SelectionCopied(count) })
+}
 
 // SelectionCopied says "Copied {count, plural, one {# character} other {# characters}}"
 // in the language of msgs.
@@ -1854,7 +2054,9 @@ func (msgs Messages) SelectionCopied(count int) string {
 // in the language the app shows.
 //
 // The note the folio carries while text is selected.
-func SelectionSelected() string { return In(i18n.Locale()).SelectionSelected() }
+func SelectionSelected() string {
+	return i18n.Say(func(l string) string { return In(l).SelectionSelected() })
+}
 
 // SelectionSelected says "Selected · ⌘C to copy"
 // in the language of msgs.
@@ -1868,7 +2070,9 @@ func (msgs Messages) SelectionSelected() string {
 // in the language the app shows.
 //
 // How much of the chapter is left, at its end.
-func ChapterLastPage() string { return In(i18n.Locale()).ChapterLastPage() }
+func ChapterLastPage() string {
+	return i18n.Say(func(l string) string { return In(l).ChapterLastPage() })
+}
 
 // ChapterLastPage says "Last page of chapter"
 // in the language of msgs.
@@ -1882,7 +2086,9 @@ func (msgs Messages) ChapterLastPage() string {
 // in the language the app shows.
 //
 // How much of the chapter is left, with one page to go.
-func ChapterOnePageLeft() string { return In(i18n.Locale()).ChapterOnePageLeft() }
+func ChapterOnePageLeft() string {
+	return i18n.Say(func(l string) string { return In(l).ChapterOnePageLeft() })
+}
 
 // ChapterOnePageLeft says "1 page left in chapter"
 // in the language of msgs.
@@ -1896,7 +2102,9 @@ func (msgs Messages) ChapterOnePageLeft() string {
 // in the language the app shows.
 //
 // How much of the chapter is left, in pages.
-func ChapterPagesLeft(count int) string { return In(i18n.Locale()).ChapterPagesLeft(count) }
+func ChapterPagesLeft(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ChapterPagesLeft(count) })
+}
 
 // ChapterPagesLeft says "{count, plural, one {# page left in chapter} other {# pages left in chapter}}"
 // in the language of msgs.
@@ -1910,7 +2118,9 @@ func (msgs Messages) ChapterPagesLeft(count int) string {
 // in the language the app shows.
 //
 // The folio's page label while the cover is in front of the book.
-func PageLabelCover() string { return In(i18n.Locale()).PageLabelCover() }
+func PageLabelCover() string {
+	return i18n.Say(func(l string) string { return In(l).PageLabelCover() })
+}
 
 // PageLabelCover says "Cover"
 // in the language of msgs.
@@ -1924,7 +2134,9 @@ func (msgs Messages) PageLabelCover() string {
 // in the language the app shows.
 //
 // The folio's page label while the book is being laid out.
-func PageLabelNone() string { return In(i18n.Locale()).PageLabelNone() }
+func PageLabelNone() string {
+	return i18n.Say(func(l string) string { return In(l).PageLabelNone() })
+}
 
 // PageLabelNone says "— of —"
 // in the language of msgs.
@@ -1939,7 +2151,9 @@ func (msgs Messages) PageLabelNone() string {
 //
 // The folio's page label: the page in front of the reader, and how many the
 // book has.
-func PageLabelPages(page int, pages int) string { return In(i18n.Locale()).PageLabelPages(page, pages) }
+func PageLabelPages(page int, pages int) string {
+	return i18n.Say(func(l string) string { return In(l).PageLabelPages(page, pages) })
+}
 
 // PageLabelPages says "{page} of {pages}"
 // in the language of msgs.
@@ -1954,7 +2168,9 @@ func (msgs Messages) PageLabelPages(page int, pages int) string {
 // in the language the app shows.
 //
 // The folio's label in scroll mode: how far down the column the reader is.
-func ScrollPercent(percent int) string { return In(i18n.Locale()).ScrollPercent(percent) }
+func ScrollPercent(percent int) string {
+	return i18n.Say(func(l string) string { return In(l).ScrollPercent(percent) })
+}
 
 // ScrollPercent says "{percent}%"
 // in the language of msgs.
@@ -1968,7 +2184,9 @@ func (msgs Messages) ScrollPercent(percent int) string {
 // in the language the app shows.
 //
 // The accessibility label of the shelf panel's search field.
-func ShelfSearchLabel() string { return In(i18n.Locale()).ShelfSearchLabel() }
+func ShelfSearchLabel() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfSearchLabel() })
+}
 
 // ShelfSearchLabel says "Search the shelf"
 // in the language of msgs.
@@ -1983,7 +2201,9 @@ func (msgs Messages) ShelfSearchLabel() string {
 //
 // The accessibility label of the shelf panel's button that lists the shelf
 // again.
-func ShelfRefresh() string { return In(i18n.Locale()).ShelfRefresh() }
+func ShelfRefresh() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRefresh() })
+}
 
 // ShelfRefresh says "Refresh Shelf"
 // in the language of msgs.
@@ -1998,7 +2218,9 @@ func (msgs Messages) ShelfRefresh() string {
 // in the language the app shows.
 //
 // The tooltip of the shelf panel's button that lists the shelf again.
-func ShelfRefreshTip() string { return In(i18n.Locale()).ShelfRefreshTip() }
+func ShelfRefreshTip() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRefreshTip() })
+}
 
 // ShelfRefreshTip says "Reload the shelf"
 // in the language of msgs.
@@ -2012,7 +2234,9 @@ func (msgs Messages) ShelfRefreshTip() string {
 // in the language the app shows.
 //
 // The tooltip of the shelf panel's button that imports a folder of books.
-func ShelfChooseFolderTip() string { return In(i18n.Locale()).ShelfChooseFolderTip() }
+func ShelfChooseFolderTip() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfChooseFolderTip() })
+}
 
 // ShelfChooseFolderTip says "Import a folder of books"
 // in the language of msgs.
@@ -2026,7 +2250,9 @@ func (msgs Messages) ShelfChooseFolderTip() string {
 // in the language the app shows.
 //
 // The shelf panel's message while it holds no book.
-func ShelfEmpty() string { return In(i18n.Locale()).ShelfEmpty() }
+func ShelfEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfEmpty() })
+}
 
 // ShelfEmpty says "No books on the shelf yet"
 // in the language of msgs.
@@ -2040,7 +2266,9 @@ func (msgs Messages) ShelfEmpty() string {
 // in the language the app shows.
 //
 // What to do when the shelf holds no book.
-func ShelfEmptyHint() string { return In(i18n.Locale()).ShelfEmptyHint() }
+func ShelfEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfEmptyHint() })
+}
 
 // ShelfEmptyHint says "Open a book, or import a folder of EPUB / TXT files"
 // in the language of msgs.
@@ -2054,7 +2282,9 @@ func (msgs Messages) ShelfEmptyHint() string {
 // in the language the app shows.
 //
 // The shelf panel's message while its search matches no book.
-func ShelfNoMatch(query string) string { return In(i18n.Locale()).ShelfNoMatch(query) }
+func ShelfNoMatch(query string) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfNoMatch(query) })
+}
 
 // ShelfNoMatch says "No books match “{query}”"
 // in the language of msgs.
@@ -2068,7 +2298,9 @@ func (msgs Messages) ShelfNoMatch(query string) string {
 // in the language the app shows.
 //
 // What to do when the shelf's search matches no book.
-func ShelfNoMatchHint() string { return In(i18n.Locale()).ShelfNoMatchHint() }
+func ShelfNoMatchHint() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfNoMatchHint() })
+}
 
 // ShelfNoMatchHint says "Clear the field to show every book"
 // in the language of msgs.
@@ -2082,7 +2314,9 @@ func (msgs Messages) ShelfNoMatchHint() string {
 // in the language the app shows.
 //
 // The shelf panel's line under the field: how many books it lists.
-func ShelfCount(count int) string { return In(i18n.Locale()).ShelfCount(count) }
+func ShelfCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfCount(count) })
+}
 
 // ShelfCount says "{count, plural, one {# book} other {# books}}"
 // in the language of msgs.
@@ -2097,7 +2331,7 @@ func (msgs Messages) ShelfCount(count int) string {
 //
 // The shelf panel's line under the field while a search filters the books.
 func ShelfCountFiltered(matched int, total int) string {
-	return In(i18n.Locale()).ShelfCountFiltered(matched, total)
+	return i18n.Say(func(l string) string { return In(l).ShelfCountFiltered(matched, total) })
 }
 
 // ShelfCountFiltered says "{matched} / {total} books"
@@ -2112,7 +2346,9 @@ func (msgs Messages) ShelfCountFiltered(matched int, total int) string {
 // in the language the app shows.
 //
 // The shelf's menu item and row control that take a book off the shelf.
-func ShelfRemove() string { return In(i18n.Locale()).ShelfRemove() }
+func ShelfRemove() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemove() })
+}
 
 // ShelfRemove says "Remove from Shelf"
 // in the language of msgs.
@@ -2126,7 +2362,9 @@ func (msgs Messages) ShelfRemove() string {
 // in the language the app shows.
 //
 // The tooltip of the shelf's control that takes a book off the shelf.
-func ShelfRemoveTip(title string) string { return In(i18n.Locale()).ShelfRemoveTip(title) }
+func ShelfRemoveTip(title string) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemoveTip(title) })
+}
 
 // ShelfRemoveTip says "Remove “{title}” from the shelf"
 // in the language of msgs.
@@ -2140,7 +2378,9 @@ func (msgs Messages) ShelfRemoveTip(title string) string {
 // in the language the app shows.
 //
 // The question the shelf asks before a book leaves it.
-func ShelfRemoveTitle(title string) string { return In(i18n.Locale()).ShelfRemoveTitle(title) }
+func ShelfRemoveTitle(title string) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemoveTitle(title) })
+}
 
 // ShelfRemoveTitle says "Remove “{title}” from the shelf?"
 // in the language of msgs.
@@ -2154,7 +2394,9 @@ func (msgs Messages) ShelfRemoveTitle(title string) string {
 // in the language the app shows.
 //
 // What removing a book from the shelf does, under the question that asks.
-func ShelfRemoveHint() string { return In(i18n.Locale()).ShelfRemoveHint() }
+func ShelfRemoveHint() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemoveHint() })
+}
 
 // ShelfRemoveHint says "The book leaves the shelf, and its reading position, bookmarks and notes go with it. The file stays on your disk."
 // in the language of msgs.
@@ -2168,7 +2410,9 @@ func (msgs Messages) ShelfRemoveHint() string {
 // in the language the app shows.
 //
 // The button that answers the question asking to take a book off the shelf.
-func ShelfRemoveConfirm() string { return In(i18n.Locale()).ShelfRemoveConfirm() }
+func ShelfRemoveConfirm() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemoveConfirm() })
+}
 
 // ShelfRemoveConfirm says "Remove"
 // in the language of msgs.
@@ -2182,7 +2426,9 @@ func (msgs Messages) ShelfRemoveConfirm() string {
 // in the language the app shows.
 //
 // The home screen's line after a book was taken off the shelf.
-func ShelfRemoved(title string) string { return In(i18n.Locale()).ShelfRemoved(title) }
+func ShelfRemoved(title string) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfRemoved(title) })
+}
 
 // ShelfRemoved says "“{title}” is off the shelf"
 // in the language of msgs.
@@ -2196,7 +2442,9 @@ func (msgs Messages) ShelfRemoved(title string) string {
 // in the language the app shows.
 //
 // The button that closes a question without doing what it asked.
-func Cancel() string { return In(i18n.Locale()).Cancel() }
+func Cancel() string {
+	return i18n.Say(func(l string) string { return In(l).Cancel() })
+}
 
 // Cancel says "Cancel"
 // in the language of msgs.
@@ -2210,7 +2458,9 @@ func (msgs Messages) Cancel() string {
 // in the language the app shows.
 //
 // The contents panel's message while the book has no navigation document.
-func TocEmpty() string { return In(i18n.Locale()).TocEmpty() }
+func TocEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).TocEmpty() })
+}
 
 // TocEmpty says "This book has no contents"
 // in the language of msgs.
@@ -2224,7 +2474,9 @@ func (msgs Messages) TocEmpty() string {
 // in the language the app shows.
 //
 // What the contents panel lists.
-func TocEmptyHint() string { return In(i18n.Locale()).TocEmptyHint() }
+func TocEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).TocEmptyHint() })
+}
 
 // TocEmptyHint says "A nav or NCX document, or the chapter headings of a TXT, shows up here"
 // in the language of msgs.
@@ -2238,7 +2490,9 @@ func (msgs Messages) TocEmptyHint() string {
 // in the language the app shows.
 //
 // The contents panel's line under its field: how many entries it lists.
-func TocCount(count int) string { return In(i18n.Locale()).TocCount(count) }
+func TocCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TocCount(count) })
+}
 
 // TocCount says "{count, plural, one {# entry} other {# entries}}"
 // in the language of msgs.
@@ -2252,7 +2506,9 @@ func (msgs Messages) TocCount(count int) string {
 // in the language the app shows.
 //
 // The bookmarks panel's message while the book has none.
-func EmptyBookmarks() string { return In(i18n.Locale()).EmptyBookmarks() }
+func EmptyBookmarks() string {
+	return i18n.Say(func(l string) string { return In(l).EmptyBookmarks() })
+}
 
 // EmptyBookmarks says "No bookmarks yet"
 // in the language of msgs.
@@ -2266,7 +2522,9 @@ func (msgs Messages) EmptyBookmarks() string {
 // in the language the app shows.
 //
 // What the bookmarks panel lists.
-func EmptyBookmarksHint() string { return In(i18n.Locale()).EmptyBookmarksHint() }
+func EmptyBookmarksHint() string {
+	return i18n.Say(func(l string) string { return In(l).EmptyBookmarksHint() })
+}
 
 // EmptyBookmarksHint says "Bookmarks in this book show up here"
 // in the language of msgs.
@@ -2280,7 +2538,9 @@ func (msgs Messages) EmptyBookmarksHint() string {
 // in the language the app shows.
 //
 // The bookmarks panel's line at its head: how many bookmarks the book has.
-func BookmarkCount(count int) string { return In(i18n.Locale()).BookmarkCount(count) }
+func BookmarkCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).BookmarkCount(count) })
+}
 
 // BookmarkCount says "{count, plural, one {# bookmark} other {# bookmarks}}"
 // in the language of msgs.
@@ -2294,7 +2554,9 @@ func (msgs Messages) BookmarkCount(count int) string {
 // in the language the app shows.
 //
 // Where a bookmark points: the page it was made on.
-func BookmarkPage(page int) string { return In(i18n.Locale()).BookmarkPage(page) }
+func BookmarkPage(page int) string {
+	return i18n.Say(func(l string) string { return In(l).BookmarkPage(page) })
+}
 
 // BookmarkPage says "Page {page}"
 // in the language of msgs.
@@ -2308,7 +2570,9 @@ func (msgs Messages) BookmarkPage(page int) string {
 // in the language the app shows.
 //
 // Where a bookmark points in a scrolling column, which has no pages.
-func BookmarkProgress(percent int) string { return In(i18n.Locale()).BookmarkProgress(percent) }
+func BookmarkProgress(percent int) string {
+	return i18n.Say(func(l string) string { return In(l).BookmarkProgress(percent) })
+}
 
 // BookmarkProgress says "{percent}% of the book"
 // in the language of msgs.
@@ -2322,7 +2586,9 @@ func (msgs Messages) BookmarkProgress(percent int) string {
 // in the language the app shows.
 //
 // The status line after the reader bookmarked the page.
-func BookmarkAdded() string { return In(i18n.Locale()).BookmarkAdded() }
+func BookmarkAdded() string {
+	return i18n.Say(func(l string) string { return In(l).BookmarkAdded() })
+}
 
 // BookmarkAdded says "Bookmark added"
 // in the language of msgs.
@@ -2336,7 +2602,9 @@ func (msgs Messages) BookmarkAdded() string {
 // in the language the app shows.
 //
 // The status line after the reader removed a bookmark.
-func BookmarkRemoved() string { return In(i18n.Locale()).BookmarkRemoved() }
+func BookmarkRemoved() string {
+	return i18n.Say(func(l string) string { return In(l).BookmarkRemoved() })
+}
 
 // BookmarkRemoved says "Bookmark removed"
 // in the language of msgs.
@@ -2350,7 +2618,9 @@ func (msgs Messages) BookmarkRemoved() string {
 // in the language the app shows.
 //
 // The toolbar ribbon that removes the bookmark of the page being read.
-func RemoveBookmark() string { return In(i18n.Locale()).RemoveBookmark() }
+func RemoveBookmark() string {
+	return i18n.Say(func(l string) string { return In(l).RemoveBookmark() })
+}
 
 // RemoveBookmark says "Remove Bookmark"
 // in the language of msgs.
@@ -2364,7 +2634,9 @@ func (msgs Messages) RemoveBookmark() string {
 // in the language the app shows.
 //
 // The row control and tooltip that delete a bookmark from the list.
-func DeleteBookmark() string { return In(i18n.Locale()).DeleteBookmark() }
+func DeleteBookmark() string {
+	return i18n.Say(func(l string) string { return In(l).DeleteBookmark() })
+}
 
 // DeleteBookmark says "Delete Bookmark"
 // in the language of msgs.
@@ -2378,7 +2650,9 @@ func (msgs Messages) DeleteBookmark() string {
 // in the language the app shows.
 //
 // The chapter of a bookmark or a note for a book that names it not.
-func ChapterNumber(number int) string { return In(i18n.Locale()).ChapterNumber(number) }
+func ChapterNumber(number int) string {
+	return i18n.Say(func(l string) string { return In(l).ChapterNumber(number) })
+}
 
 // ChapterNumber says "Chapter {number}"
 // in the language of msgs.
@@ -2392,7 +2666,9 @@ func (msgs Messages) ChapterNumber(number int) string {
 // in the language the app shows.
 //
 // The notes panel's message while the book has none.
-func EmptyNotes() string { return In(i18n.Locale()).EmptyNotes() }
+func EmptyNotes() string {
+	return i18n.Say(func(l string) string { return In(l).EmptyNotes() })
+}
 
 // EmptyNotes says "No notes yet"
 // in the language of msgs.
@@ -2406,7 +2682,9 @@ func (msgs Messages) EmptyNotes() string {
 // in the language the app shows.
 //
 // What the notes panel lists.
-func EmptyNotesHint() string { return In(i18n.Locale()).EmptyNotesHint() }
+func EmptyNotesHint() string {
+	return i18n.Say(func(l string) string { return In(l).EmptyNotesHint() })
+}
 
 // EmptyNotesHint says "Notes and highlighted text in this book show up here"
 // in the language of msgs.
@@ -2420,7 +2698,9 @@ func (msgs Messages) EmptyNotesHint() string {
 // in the language the app shows.
 //
 // The notes panel's line at its head: how many notes the book has.
-func NoteCount(count int) string { return In(i18n.Locale()).NoteCount(count) }
+func NoteCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).NoteCount(count) })
+}
 
 // NoteCount says "{count, plural, one {# note} other {# notes}}"
 // in the language of msgs.
@@ -2434,7 +2714,9 @@ func (msgs Messages) NoteCount(count int) string {
 // in the language the app shows.
 //
 // The page's context menu item that turns the selection into a note.
-func AddNote() string { return In(i18n.Locale()).AddNote() }
+func AddNote() string {
+	return i18n.Say(func(l string) string { return In(l).AddNote() })
+}
 
 // AddNote says "Add Note"
 // in the language of msgs.
@@ -2448,7 +2730,9 @@ func (msgs Messages) AddNote() string {
 // in the language the app shows.
 //
 // The accessible name of the field that edits a note's comment.
-func NoteComment() string { return In(i18n.Locale()).NoteComment() }
+func NoteComment() string {
+	return i18n.Say(func(l string) string { return In(l).NoteComment() })
+}
 
 // NoteComment says "Note"
 // in the language of msgs.
@@ -2462,7 +2746,9 @@ func (msgs Messages) NoteComment() string {
 // in the language the app shows.
 //
 // The hint the empty comment field shows.
-func NotePlaceholder() string { return In(i18n.Locale()).NotePlaceholder() }
+func NotePlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).NotePlaceholder() })
+}
 
 // NotePlaceholder says "Write a note…"
 // in the language of msgs.
@@ -2476,7 +2762,9 @@ func (msgs Messages) NotePlaceholder() string {
 // in the language the app shows.
 //
 // The button that saves the comment of the chosen note.
-func NoteSave() string { return In(i18n.Locale()).NoteSave() }
+func NoteSave() string {
+	return i18n.Say(func(l string) string { return In(l).NoteSave() })
+}
 
 // NoteSave says "Save"
 // in the language of msgs.
@@ -2490,7 +2778,9 @@ func (msgs Messages) NoteSave() string {
 // in the language the app shows.
 //
 // The button and tooltip that delete the chosen note.
-func DeleteNote() string { return In(i18n.Locale()).DeleteNote() }
+func DeleteNote() string {
+	return i18n.Say(func(l string) string { return In(l).DeleteNote() })
+}
 
 // DeleteNote says "Delete Note"
 // in the language of msgs.
@@ -2504,7 +2794,9 @@ func (msgs Messages) DeleteNote() string {
 // in the language the app shows.
 //
 // The status line after a selection became a note.
-func NoteAdded() string { return In(i18n.Locale()).NoteAdded() }
+func NoteAdded() string {
+	return i18n.Say(func(l string) string { return In(l).NoteAdded() })
+}
 
 // NoteAdded says "Note added"
 // in the language of msgs.
@@ -2518,7 +2810,9 @@ func (msgs Messages) NoteAdded() string {
 // in the language the app shows.
 //
 // The status line after a note was deleted.
-func NoteRemoved() string { return In(i18n.Locale()).NoteRemoved() }
+func NoteRemoved() string {
+	return i18n.Say(func(l string) string { return In(l).NoteRemoved() })
+}
 
 // NoteRemoved says "Note removed"
 // in the language of msgs.
@@ -2532,7 +2826,9 @@ func (msgs Messages) NoteRemoved() string {
 // in the language the app shows.
 //
 // The status line after the reader saved a note's comment.
-func NoteSaved() string { return In(i18n.Locale()).NoteSaved() }
+func NoteSaved() string {
+	return i18n.Say(func(l string) string { return In(l).NoteSaved() })
+}
 
 // NoteSaved says "Comment saved"
 // in the language of msgs.
@@ -2546,7 +2842,9 @@ func (msgs Messages) NoteSaved() string {
 // in the language the app shows.
 //
 // The status line when saving a note's comment failed.
-func NoteSaveFailed() string { return In(i18n.Locale()).NoteSaveFailed() }
+func NoteSaveFailed() string {
+	return i18n.Say(func(l string) string { return In(l).NoteSaveFailed() })
+}
 
 // NoteSaveFailed says "Could not save the comment"
 // in the language of msgs.
@@ -2560,7 +2858,9 @@ func (msgs Messages) NoteSaveFailed() string {
 // in the language the app shows.
 //
 // The message a panel shows when the host opened none.
-func EmptyPanel() string { return In(i18n.Locale()).EmptyPanel() }
+func EmptyPanel() string {
+	return i18n.Say(func(l string) string { return In(l).EmptyPanel() })
+}
 
 // EmptyPanel says "No panel is open"
 // in the language of msgs.
@@ -2574,7 +2874,9 @@ func (msgs Messages) EmptyPanel() string {
 // in the language the app shows.
 //
 // The shelf's status line while it lists the books.
-func ShelfScanning() string { return In(i18n.Locale()).ShelfScanning() }
+func ShelfScanning() string {
+	return i18n.Say(func(l string) string { return In(l).ShelfScanning() })
+}
 
 // ShelfScanning says "Scanning…"
 // in the language of msgs.
@@ -2588,7 +2890,9 @@ func (msgs Messages) ShelfScanning() string {
 // in the language the app shows.
 //
 // The shelf's status line when the scan failed.
-func ShelfScanFailed(error string) string { return In(i18n.Locale()).ShelfScanFailed(error) }
+func ShelfScanFailed(error string) string {
+	return i18n.Say(func(l string) string { return In(l).ShelfScanFailed(error) })
+}
 
 // ShelfScanFailed says "Scan failed: {error}"
 // in the language of msgs.
@@ -2603,7 +2907,9 @@ func (msgs Messages) ShelfScanFailed(error string) string {
 //
 // Shown on the home screen when a damaged state file was backed up and
 // replaced.
-func StateRecovered(path string) string { return In(i18n.Locale()).StateRecovered(path) }
+func StateRecovered(path string) string {
+	return i18n.Say(func(l string) string { return In(l).StateRecovered(path) })
+}
 
 // StateRecovered says "The reading state was damaged; the old file is saved at {path}"
 // in the language of msgs.
@@ -2618,7 +2924,9 @@ func (msgs Messages) StateRecovered(path string) string {
 // in the language the app shows.
 //
 // The search panel's status line while the book has no index.
-func SearchNoIndex() string { return In(i18n.Locale()).SearchNoIndex() }
+func SearchNoIndex() string {
+	return i18n.Say(func(l string) string { return In(l).SearchNoIndex() })
+}
 
 // SearchNoIndex says "The index is not ready yet"
 // in the language of msgs.
@@ -2632,7 +2940,9 @@ func (msgs Messages) SearchNoIndex() string {
 // in the language the app shows.
 //
 // The search panel's status line while a search runs.
-func SearchSearching() string { return In(i18n.Locale()).SearchSearching() }
+func SearchSearching() string {
+	return i18n.Say(func(l string) string { return In(l).SearchSearching() })
+}
 
 // SearchSearching says "Searching…"
 // in the language of msgs.
@@ -2646,7 +2956,9 @@ func (msgs Messages) SearchSearching() string {
 // in the language the app shows.
 //
 // The search panel's status line when the search found nothing.
-func SearchNotFound(query string) string { return In(i18n.Locale()).SearchNotFound(query) }
+func SearchNotFound(query string) string {
+	return i18n.Say(func(l string) string { return In(l).SearchNotFound(query) })
+}
 
 // SearchNotFound says "Nothing found for “{query}”"
 // in the language of msgs.
@@ -2660,7 +2972,9 @@ func (msgs Messages) SearchNotFound(query string) string {
 // in the language the app shows.
 //
 // The search panel's line under its field when the search found nothing.
-func SearchNotFoundShort() string { return In(i18n.Locale()).SearchNotFoundShort() }
+func SearchNotFoundShort() string {
+	return i18n.Say(func(l string) string { return In(l).SearchNotFoundShort() })
+}
 
 // SearchNotFoundShort says "Nothing found"
 // in the language of msgs.
@@ -2674,7 +2988,9 @@ func (msgs Messages) SearchNotFoundShort() string {
 // in the language the app shows.
 //
 // The search panel's line under its field: how many hits it lists.
-func SearchResults(count int) string { return In(i18n.Locale()).SearchResults(count) }
+func SearchResults(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SearchResults(count) })
+}
 
 // SearchResults says "{count, plural, one {# result} other {# results}}"
 // in the language of msgs.
@@ -2688,7 +3004,9 @@ func (msgs Messages) SearchResults(count int) string {
 // in the language the app shows.
 //
 // The accessibility label of the search panel's field.
-func SearchFieldLabel() string { return In(i18n.Locale()).SearchFieldLabel() }
+func SearchFieldLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SearchFieldLabel() })
+}
 
 // SearchFieldLabel says "Search the book"
 // in the language of msgs.
@@ -2702,7 +3020,9 @@ func (msgs Messages) SearchFieldLabel() string {
 // in the language the app shows.
 //
 // The search panel's message before a word is typed.
-func SearchEmptyTitle() string { return In(i18n.Locale()).SearchEmptyTitle() }
+func SearchEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SearchEmptyTitle() })
+}
 
 // SearchEmptyTitle says "Type a word to search the whole book"
 // in the language of msgs.
@@ -2716,7 +3036,9 @@ func (msgs Messages) SearchEmptyTitle() string {
 // in the language the app shows.
 //
 // What the search panel lists.
-func SearchEmptyHint() string { return In(i18n.Locale()).SearchEmptyHint() }
+func SearchEmptyHint() string {
+	return i18n.Say(func(l string) string { return In(l).SearchEmptyHint() })
+}
 
 // SearchEmptyHint says "Results show the chapter, the page and the context; click one to jump there"
 // in the language of msgs.
@@ -2730,7 +3052,9 @@ func (msgs Messages) SearchEmptyHint() string {
 // in the language the app shows.
 //
 // What to do when the search found nothing.
-func SearchNoHitsHint() string { return In(i18n.Locale()).SearchNoHitsHint() }
+func SearchNoHitsHint() string {
+	return i18n.Say(func(l string) string { return In(l).SearchNoHitsHint() })
+}
 
 // SearchNoHitsHint says "Try another word, or shorter words separated by spaces"
 // in the language of msgs.
@@ -2744,7 +3068,9 @@ func (msgs Messages) SearchNoHitsHint() string {
 // in the language the app shows.
 //
 // The chapter of a hit whose book names it not.
-func SearchChapter(number int) string { return In(i18n.Locale()).SearchChapter(number) }
+func SearchChapter(number int) string {
+	return i18n.Say(func(l string) string { return In(l).SearchChapter(number) })
+}
 
 // SearchChapter says "Chapter {number}"
 // in the language of msgs.
@@ -2758,7 +3084,9 @@ func (msgs Messages) SearchChapter(number int) string {
 // in the language the app shows.
 //
 // The page of a hit.
-func SearchPage(page int) string { return In(i18n.Locale()).SearchPage(page) }
+func SearchPage(page int) string {
+	return i18n.Say(func(l string) string { return In(l).SearchPage(page) })
+}
 
 // SearchPage says "Page {page}"
 // in the language of msgs.
@@ -2772,7 +3100,9 @@ func (msgs Messages) SearchPage(page int) string {
 // in the language the app shows.
 //
 // The page's context menu item that copies the selection.
-func MenuCopy() string { return In(i18n.Locale()).MenuCopy() }
+func MenuCopy() string {
+	return i18n.Say(func(l string) string { return In(l).MenuCopy() })
+}
 
 // MenuCopy says "Copy"
 // in the language of msgs.
@@ -2786,7 +3116,9 @@ func (msgs Messages) MenuCopy() string {
 // in the language the app shows.
 //
 // The page's context menu item that selects the whole page.
-func MenuSelectPage() string { return In(i18n.Locale()).MenuSelectPage() }
+func MenuSelectPage() string {
+	return i18n.Say(func(l string) string { return In(l).MenuSelectPage() })
+}
 
 // MenuSelectPage says "Select Page"
 // in the language of msgs.
@@ -2800,7 +3132,9 @@ func (msgs Messages) MenuSelectPage() string {
 // in the language the app shows.
 //
 // The page's context menu item that drops the selection.
-func MenuClearSelection() string { return In(i18n.Locale()).MenuClearSelection() }
+func MenuClearSelection() string {
+	return i18n.Say(func(l string) string { return In(l).MenuClearSelection() })
+}
 
 // MenuClearSelection says "Clear Selection"
 // in the language of msgs.
@@ -2814,7 +3148,9 @@ func (msgs Messages) MenuClearSelection() string {
 // in the language the app shows.
 //
 // The page's context menu item that searches the selected words.
-func SearchSelection(query string) string { return In(i18n.Locale()).SearchSelection(query) }
+func SearchSelection(query string) string {
+	return i18n.Say(func(l string) string { return In(l).SearchSelection(query) })
+}
 
 // SearchSelection says "Search for “{query}”"
 // in the language of msgs.
@@ -2828,7 +3164,9 @@ func (msgs Messages) SearchSelection(query string) string {
 // in the language the app shows.
 //
 // When a book was last opened: less than a minute ago.
-func TimeJustNow() string { return In(i18n.Locale()).TimeJustNow() }
+func TimeJustNow() string {
+	return i18n.Say(func(l string) string { return In(l).TimeJustNow() })
+}
 
 // TimeJustNow says "Just now"
 // in the language of msgs.
@@ -2842,7 +3180,9 @@ func (msgs Messages) TimeJustNow() string {
 // in the language the app shows.
 //
 // When a book was last opened: minutes ago.
-func TimeMinutesAgo(count int) string { return In(i18n.Locale()).TimeMinutesAgo(count) }
+func TimeMinutesAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TimeMinutesAgo(count) })
+}
 
 // TimeMinutesAgo says "{count, plural, one {# minute ago} other {# minutes ago}}"
 // in the language of msgs.
@@ -2856,7 +3196,9 @@ func (msgs Messages) TimeMinutesAgo(count int) string {
 // in the language the app shows.
 //
 // When a book was last opened: hours ago.
-func TimeHoursAgo(count int) string { return In(i18n.Locale()).TimeHoursAgo(count) }
+func TimeHoursAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TimeHoursAgo(count) })
+}
 
 // TimeHoursAgo says "{count, plural, one {# hour ago} other {# hours ago}}"
 // in the language of msgs.
@@ -2870,7 +3212,9 @@ func (msgs Messages) TimeHoursAgo(count int) string {
 // in the language the app shows.
 //
 // When a book was last opened: the day before.
-func TimeYesterday() string { return In(i18n.Locale()).TimeYesterday() }
+func TimeYesterday() string {
+	return i18n.Say(func(l string) string { return In(l).TimeYesterday() })
+}
 
 // TimeYesterday says "Yesterday"
 // in the language of msgs.
@@ -2884,7 +3228,9 @@ func (msgs Messages) TimeYesterday() string {
 // in the language the app shows.
 //
 // When a book was last opened: days ago.
-func TimeDaysAgo(count int) string { return In(i18n.Locale()).TimeDaysAgo(count) }
+func TimeDaysAgo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).TimeDaysAgo(count) })
+}
 
 // TimeDaysAgo says "{count, plural, one {# day ago} other {# days ago}}"
 // in the language of msgs.
@@ -2898,7 +3244,9 @@ func (msgs Messages) TimeDaysAgo(count int) string {
 // in the language the app shows.
 //
 // The heading over the online book sources in the source list.
-func SidebarSources() string { return In(i18n.Locale()).SidebarSources() }
+func SidebarSources() string {
+	return i18n.Say(func(l string) string { return In(l).SidebarSources() })
+}
 
 // SidebarSources says "Sources"
 // in the language of msgs.
@@ -2912,7 +3260,9 @@ func (msgs Messages) SidebarSources() string {
 // in the language the app shows.
 //
 // The fallback name of the Z-Library source when the registry is empty.
-func SourceZLibrary() string { return In(i18n.Locale()).SourceZLibrary() }
+func SourceZLibrary() string {
+	return i18n.Say(func(l string) string { return In(l).SourceZLibrary() })
+}
 
 // SourceZLibrary says "Z-Library"
 // in the language of msgs.
@@ -2926,7 +3276,9 @@ func (msgs Messages) SourceZLibrary() string {
 // in the language the app shows.
 //
 // The fallback name of the Legado source when the registry is empty.
-func SourceLegado() string { return In(i18n.Locale()).SourceLegado() }
+func SourceLegado() string {
+	return i18n.Say(func(l string) string { return In(l).SourceLegado() })
+}
 
 // SourceLegado says "Legado"
 // in the language of msgs.
@@ -2940,7 +3292,9 @@ func (msgs Messages) SourceLegado() string {
 // in the language the app shows.
 //
 // The fallback name of the Wenku8 source when the registry is empty.
-func SourceWenku8() string { return In(i18n.Locale()).SourceWenku8() }
+func SourceWenku8() string {
+	return i18n.Say(func(l string) string { return In(l).SourceWenku8() })
+}
 
 // SourceWenku8 says "Wenku8"
 // in the language of msgs.
@@ -2954,7 +3308,9 @@ func (msgs Messages) SourceWenku8() string {
 // in the language the app shows.
 //
 // The title of the book-source search sheet.
-func SourceSheetTitle() string { return In(i18n.Locale()).SourceSheetTitle() }
+func SourceSheetTitle() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetTitle() })
+}
 
 // SourceSheetTitle says "Search Book Sources"
 // in the language of msgs.
@@ -2968,7 +3324,9 @@ func (msgs Messages) SourceSheetTitle() string {
 // in the language the app shows.
 //
 // The placeholder of the source sheet's search field.
-func SourceSheetSearchPlaceholder() string { return In(i18n.Locale()).SourceSheetSearchPlaceholder() }
+func SourceSheetSearchPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSearchPlaceholder() })
+}
 
 // SourceSheetSearchPlaceholder says "Search by title or author"
 // in the language of msgs.
@@ -2982,7 +3340,9 @@ func (msgs Messages) SourceSheetSearchPlaceholder() string {
 // in the language the app shows.
 //
 // The source sheet filter that shows every source.
-func SourceSheetAll() string { return In(i18n.Locale()).SourceSheetAll() }
+func SourceSheetAll() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetAll() })
+}
 
 // SourceSheetAll says "All"
 // in the language of msgs.
@@ -2996,7 +3356,9 @@ func (msgs Messages) SourceSheetAll() string {
 // in the language the app shows.
 //
 // The source sheet's message before a search.
-func SourceSheetEmpty() string { return In(i18n.Locale()).SourceSheetEmpty() }
+func SourceSheetEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetEmpty() })
+}
 
 // SourceSheetEmpty says "Type a keyword to search book sources"
 // in the language of msgs.
@@ -3010,7 +3372,9 @@ func (msgs Messages) SourceSheetEmpty() string {
 // in the language the app shows.
 //
 // The source sheet's message when nothing was found.
-func SourceSheetNoResults() string { return In(i18n.Locale()).SourceSheetNoResults() }
+func SourceSheetNoResults() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetNoResults() })
+}
 
 // SourceSheetNoResults says "No results"
 // in the language of msgs.
@@ -3024,7 +3388,9 @@ func (msgs Messages) SourceSheetNoResults() string {
 // in the language the app shows.
 //
 // The source sheet's status while a search runs.
-func SourceSheetSearching() string { return In(i18n.Locale()).SourceSheetSearching() }
+func SourceSheetSearching() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSearching() })
+}
 
 // SourceSheetSearching says "Searching…"
 // in the language of msgs.
@@ -3038,7 +3404,9 @@ func (msgs Messages) SourceSheetSearching() string {
 // in the language the app shows.
 //
 // The source sheet's result count.
-func SourceSheetResults(count int) string { return In(i18n.Locale()).SourceSheetResults(count) }
+func SourceSheetResults(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetResults(count) })
+}
 
 // SourceSheetResults says "{count, plural, one {# result} other {# results}}"
 // in the language of msgs.
@@ -3052,7 +3420,9 @@ func (msgs Messages) SourceSheetResults(count int) string {
 // in the language the app shows.
 //
 // The button that downloads a search result.
-func SourceSheetDownload() string { return In(i18n.Locale()).SourceSheetDownload() }
+func SourceSheetDownload() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetDownload() })
+}
 
 // SourceSheetDownload says "Download"
 // in the language of msgs.
@@ -3066,7 +3436,9 @@ func (msgs Messages) SourceSheetDownload() string {
 // in the language the app shows.
 //
 // The label shown while a book is downloading.
-func SourceSheetDownloading() string { return In(i18n.Locale()).SourceSheetDownloading() }
+func SourceSheetDownloading() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetDownloading() })
+}
 
 // SourceSheetDownloading says "Downloading…"
 // in the language of msgs.
@@ -3081,7 +3453,7 @@ func (msgs Messages) SourceSheetDownloading() string {
 //
 // The toast after a book was downloaded.
 func SourceSheetDownloaded(title string) string {
-	return In(i18n.Locale()).SourceSheetDownloaded(title)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetDownloaded(title) })
 }
 
 // SourceSheetDownloaded says "Downloaded “{title}”"
@@ -3097,7 +3469,7 @@ func (msgs Messages) SourceSheetDownloaded(title string) string {
 //
 // The toast when a download failed.
 func SourceSheetDownloadFailed(error string) string {
-	return In(i18n.Locale()).SourceSheetDownloadFailed(error)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetDownloadFailed(error) })
 }
 
 // SourceSheetDownloadFailed says "Download failed: {error}"
@@ -3112,7 +3484,9 @@ func (msgs Messages) SourceSheetDownloadFailed(error string) string {
 // in the language the app shows.
 //
 // The button that opens a downloaded book.
-func SourceSheetOpen() string { return In(i18n.Locale()).SourceSheetOpen() }
+func SourceSheetOpen() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetOpen() })
+}
 
 // SourceSheetOpen says "Open"
 // in the language of msgs.
@@ -3126,7 +3500,9 @@ func (msgs Messages) SourceSheetOpen() string {
 // in the language the app shows.
 //
 // The button that cancels a download.
-func SourceSheetCancel() string { return In(i18n.Locale()).SourceSheetCancel() }
+func SourceSheetCancel() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetCancel() })
+}
 
 // SourceSheetCancel says "Cancel"
 // in the language of msgs.
@@ -3140,7 +3516,9 @@ func (msgs Messages) SourceSheetCancel() string {
 // in the language the app shows.
 //
 // The button that opens a source's settings.
-func SourceSheetSettings() string { return In(i18n.Locale()).SourceSheetSettings() }
+func SourceSheetSettings() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSettings() })
+}
 
 // SourceSheetSettings says "Settings"
 // in the language of msgs.
@@ -3154,7 +3532,9 @@ func (msgs Messages) SourceSheetSettings() string {
 // in the language the app shows.
 //
 // The button that imports Legado source JSON.
-func SourceSheetImport() string { return In(i18n.Locale()).SourceSheetImport() }
+func SourceSheetImport() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetImport() })
+}
 
 // SourceSheetImport says "Import Source JSON…"
 // in the language of msgs.
@@ -3168,7 +3548,9 @@ func (msgs Messages) SourceSheetImport() string {
 // in the language the app shows.
 //
 // The button that exports Legado source JSON.
-func SourceSheetExport() string { return In(i18n.Locale()).SourceSheetExport() }
+func SourceSheetExport() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetExport() })
+}
 
 // SourceSheetExport says "Export Sources"
 // in the language of msgs.
@@ -3182,7 +3564,9 @@ func (msgs Messages) SourceSheetExport() string {
 // in the language the app shows.
 //
 // The toast after importing Legado sources.
-func SourceSheetImported(count int) string { return In(i18n.Locale()).SourceSheetImported(count) }
+func SourceSheetImported(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetImported(count) })
+}
 
 // SourceSheetImported says "Imported {count, plural, one {# source} other {# sources}}"
 // in the language of msgs.
@@ -3197,7 +3581,7 @@ func (msgs Messages) SourceSheetImported(count int) string {
 //
 // The toast when importing Legado sources failed.
 func SourceSheetImportFailed(error string) string {
-	return In(i18n.Locale()).SourceSheetImportFailed(error)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetImportFailed(error) })
 }
 
 // SourceSheetImportFailed says "Import failed: {error}"
@@ -3212,7 +3596,9 @@ func (msgs Messages) SourceSheetImportFailed(error string) string {
 // in the language the app shows.
 //
 // The button that saves source settings.
-func SourceSheetSave() string { return In(i18n.Locale()).SourceSheetSave() }
+func SourceSheetSave() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSave() })
+}
 
 // SourceSheetSave says "Save"
 // in the language of msgs.
@@ -3226,7 +3612,9 @@ func (msgs Messages) SourceSheetSave() string {
 // in the language the app shows.
 //
 // The button that closes source settings.
-func SourceSheetDone() string { return In(i18n.Locale()).SourceSheetDone() }
+func SourceSheetDone() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetDone() })
+}
 
 // SourceSheetDone says "Done"
 // in the language of msgs.
@@ -3240,7 +3628,9 @@ func (msgs Messages) SourceSheetDone() string {
 // in the language the app shows.
 //
 // The source name label on a result row.
-func SourceSheetFrom(source string) string { return In(i18n.Locale()).SourceSheetFrom(source) }
+func SourceSheetFrom(source string) string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetFrom(source) })
+}
 
 // SourceSheetFrom says "from {source}"
 // in the language of msgs.
@@ -3254,7 +3644,9 @@ func (msgs Messages) SourceSheetFrom(source string) string {
 // in the language the app shows.
 //
 // Shown when a result does not report its size.
-func SourceSheetUnknownSize() string { return In(i18n.Locale()).SourceSheetUnknownSize() }
+func SourceSheetUnknownSize() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetUnknownSize() })
+}
 
 // SourceSheetUnknownSize says "Unknown size"
 // in the language of msgs.
@@ -3269,7 +3661,7 @@ func (msgs Messages) SourceSheetUnknownSize() string {
 //
 // The status when a source has no settings yet.
 func SourceSheetNotConfigured(source string) string {
-	return In(i18n.Locale()).SourceSheetNotConfigured(source)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetNotConfigured(source) })
 }
 
 // SourceSheetNotConfigured says "{source} is not configured"
@@ -3285,7 +3677,7 @@ func (msgs Messages) SourceSheetNotConfigured(source string) string {
 //
 // The status when a source needs credentials.
 func SourceSheetNeedsLogin(source string) string {
-	return In(i18n.Locale()).SourceSheetNeedsLogin(source)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetNeedsLogin(source) })
 }
 
 // SourceSheetNeedsLogin says "{source} needs login"
@@ -3301,7 +3693,7 @@ func (msgs Messages) SourceSheetNeedsLogin(source string) string {
 //
 // The per-source error line in the sheet.
 func SourceSheetSourceError(source string, error string) string {
-	return In(i18n.Locale()).SourceSheetSourceError(source, error)
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSourceError(source, error) })
 }
 
 // SourceSheetSourceError says "{source}: {error}"
@@ -3316,7 +3708,9 @@ func (msgs Messages) SourceSheetSourceError(source string, error string) string 
 // in the language the app shows.
 //
 // The per-source search elapsed time.
-func SourceSheetElapsed(ms int) string { return In(i18n.Locale()).SourceSheetElapsed(ms) }
+func SourceSheetElapsed(ms int) string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetElapsed(ms) })
+}
 
 // SourceSheetElapsed says "{ms} ms"
 // in the language of msgs.
@@ -3330,7 +3724,9 @@ func (msgs Messages) SourceSheetElapsed(ms int) string {
 // in the language the app shows.
 //
 // A note under a secret source setting field.
-func SourceSheetSecretNote() string { return In(i18n.Locale()).SourceSheetSecretNote() }
+func SourceSheetSecretNote() string {
+	return i18n.Say(func(l string) string { return In(l).SourceSheetSecretNote() })
+}
 
 // SourceSheetSecretNote says "Secrets are stored but shown as plain text here"
 // in the language of msgs.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 	"github.com/laic7092/layx/render/paint"
 )
 
@@ -163,10 +163,10 @@ func TestPaletteRoundTrip(t *testing.T) {
 	}
 	// The chrome and the page come out of one palette: opaque colours are the
 	// toolkit's own, and a veil keeps its alpha.
-	if got, want := UIColor(paint.Color{R: 0x12, G: 0x34, B: 0x56, A: 0xff}), ui.RGB(0x12, 0x34, 0x56); got != want {
+	if got, want := UIColor(paint.Color{R: 0x12, G: 0x34, B: 0x56, A: 0xff}), style.RGB(0x12, 0x34, 0x56); got != want {
 		t.Errorf("UIColor(0xff alpha) = %+v, want %+v", got, want)
 	}
-	if got, want := UIColor(Original.Select), ui.RGBA(Original.Select.R, Original.Select.G, Original.Select.B,
+	if got, want := UIColor(Original.Select), style.RGBA(Original.Select.R, Original.Select.G, Original.Select.B,
 		float32(Original.Select.A)/255); got != want {
 		t.Errorf("UIColor(veil) = %+v, want %+v", got, want)
 	}
