@@ -109,6 +109,7 @@ func TestPanelNewQueryStartsAtTop(t *testing.T) {
 	}
 
 	p.Query = "new"
+	p.Changed()
 	tt.Frame()
 	if first, _ := p.list.Visible(); first != 0 {
 		t.Errorf("a new query kept the old scroll position: first visible row = %d", first)
@@ -121,11 +122,11 @@ func TestPanelRowsAreKeyedByHit(t *testing.T) {
 	p := testPanel()
 	tt := ui.NewTester(func() { p.View() }, 420, 520)
 	tt.Frame()
-	first, second := p.list.Key(0), p.list.Key(1)
+	first, second := hitKey(p.Hits[0]), hitKey(p.Hits[1])
 	if first == second {
 		t.Fatalf("two hits share the key %v", first)
 	}
-	if p.list.Key(0) != first {
+	if hitKey(p.Hits[0]) != first {
 		t.Error("a row's key changed between frames")
 	}
 }

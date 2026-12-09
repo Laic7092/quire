@@ -39,12 +39,30 @@ type Panel struct {
 
 	query *ui.Signal[string]
 	list  *ui.ListElement[Entry, string]
+	// rev is what the panel's rows and status are read by: the host calls
+	// Changed when it moves what the view shows (see View).
+	rev *ui.Signal[uint64]
+}
+
+// version is the signal the view's bindings read: it moves when the host says
+// the panel's model did.
+func (p *Panel) version() *ui.Signal[uint64] {
+	if p.rev == nil {
+		p.rev = ui.NewSignal[uint64](0).OwnedWrite()
+	}
+	return p.rev
+}
+
+// Changed says the shelf, its query or its status moved: the view reads them
+// again, in the frame that follows.
+func (p *Panel) Changed() {
+	p.version().Update(func(n uint64) uint64 { return n + 1 })
 }
 
 // View builds the shelf panel from the current Library and Query.
 func (p *Panel) querySignal() *ui.Signal[string] {
 	if p.query == nil {
-		p.query = ui.NewSignal(p.Query)
+		p.query = ui.NewSignal(p.Query).OwnedWrite()
 	} else if p.query.Peek() != p.Query {
 		p.query.Set(p.Query)
 	}
@@ -52,8 +70,6 @@ func (p *Panel) querySignal() *ui.Signal[string] {
 }
 
 func (p *Panel) View() ui.Element {
-	c := ui.Current()
-	t := c.Theme()
 	rows := p.filtered()
 	if p.Selected >= len(rows) {
 		p.Selected = -1
@@ -68,6 +84,7 @@ func (p *Panel) View() ui.Element {
 			field := ui.SearchField(query)
 			field.OnChange(func() {
 				p.Query = query.Get()
+				p.Changed()
 			})
 			field.Label(locales.ShelfSearchLabel()).Style(s.Grow(1))
 			if p.OnReload != nil {
@@ -78,28 +95,34 @@ func (p *Panel) View() ui.Element {
 			}
 		})
 
+		rev := p.version()
 		ui.Row().Style(s.Padding(0, 12, 6, 12)).Children(func() {
-			line := p.countLabel(len(rows))
-			if p.Status != "" {
-				line = p.Status
-			}
-			ui.Text(line).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+			ui.Text(func() string {
+				rev.Get()
+				if p.Status != "" {
+					return p.Status
+				}
+				return p.countLabel(len(p.filtered()))
+			}).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 		ui.Divider()
 
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case p.total() == 0:
+		// The panel shows one of three things, and whichever it is follows the
+		// shelf and the query: the empty library, a filter that matched
+		// nothing, or the rows.
+		ui.Show(func() bool { rev.Get(); return p.total() == 0 }, func() {
 			widgets.Empty(locales.ShelfEmpty(), locales.ShelfEmptyHint())
-		case len(rows) == 0:
+		})
+		ui.Show(func() bool { rev.Get(); return p.total() > 0 && len(p.filtered()) == 0 }, func() {
 			widgets.Empty(locales.ShelfNoMatch(strings.TrimSpace(p.Query)), locales.ShelfNoMatchHint())
-		default:
+		})
+		ui.Show(func() bool { rev.Get(); return len(p.filtered()) > 0 }, func() {
 			// Keying rows by path keeps the list's place when the filter
 			// changes the rows under it.
-			p.list = ui.List(rows, func(e Entry) string { return e.Path }, func(e Entry, r ui.ListRow) {
-				p.row(t, e, r.Index())
+			p.list = ui.List(func() []Entry { rev.Get(); return p.filtered() }, func(e Entry) string { return e.Path }, func(e Entry, r ui.ListRow) {
+				p.row(e, r.Index())
 			}).Style(s.Grow(1), s.Padding(2, 6))
-		}
+		})
 	})
 	return col
 }
@@ -135,7 +158,7 @@ func (p *Panel) total() int {
 // row draws one book: its cover or a placeholder, its title and a line of
 // details. The row darkens as the pointer rests on it, and a click opens the
 // book.
-func (p *Panel) row(t *ui.Theme, entry Entry, i int) {
+func (p *Panel) row(entry Entry, i int) {
 	chosen := i == p.Selected
 	row := ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Padding(6, 8), s.Radius(6), s.Align(s.Center), s.Background(widgets.RowBackground(false, chosen)), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	row.OnClick(func() {
@@ -152,13 +175,13 @@ func (p *Panel) row(t *ui.Theme, entry Entry, i int) {
 		if cover != nil {
 			ui.Image(cover).Fit(ui.Cover).Style(s.Width(36), s.Height(50), s.Radius(3))
 		} else {
-			ui.Box().Style(s.Width(36), s.Height(50), s.Radius(3), s.Background(t.SurfacePressed), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Icon(icons.Book).Style(s.Width(16), s.Height(16), s.TextColor(t.TextMuted))
+			ui.Box().Style(s.Width(36), s.Height(50), s.Radius(3), s.Background(s.Palette.SurfacePressed), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				ui.Icon(icons.Book).Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.TextMuted))
 			})
 		}
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(entry.Title).Style(s.FontSize(13), s.FontWeight(500), s.SingleLine(true))
-			ui.Text(detailLabel(entry)).Style(s.FontSize(11), s.TextColor(t.TextMuted), s.SingleLine(true))
+			ui.Text(detailLabel(entry)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 		})
 	})
 }

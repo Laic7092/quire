@@ -84,6 +84,9 @@ type App struct {
 	// caches the bitmaps; the panel never decodes one per frame.
 	Cover func(entry library.Entry) *ui.Bitmap
 
+	// rev is what the view's bindings read: it moves when the panel layer says
+	// what it shows changed (see changed).
+	rev      *ui.Signal[uint64]
 	layout   *render.Layout
 	page     int
 	searchID int
@@ -410,6 +413,7 @@ func (a *App) refreshAt(bk *book.Book, layout *render.Layout, loc render.Locatio
 	}
 	a.rebuildBookmarks(bk)
 	a.rebuildNotes(bk)
+	a.changed()
 }
 
 // clearBook drops everything the panels knew about a book that is no longer
@@ -434,6 +438,7 @@ func (a *App) clearBook() {
 	// A search still running belongs to the book that is going away.
 	a.searchID++
 	a.hitsChanged()
+	a.changed()
 }
 
 // SetIndex publishes a freshly built index. The host must call it with the
@@ -668,6 +673,7 @@ func (a *App) hitsChanged() {
 	if a.OnHits != nil {
 		a.OnHits()
 	}
+	a.changed()
 }
 
 // search runs the query against the current index. Obsolete runs are dropped by

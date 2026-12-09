@@ -31,9 +31,6 @@ import (
 	"github.com/laix/quire/locales"
 )
 
-// TODO(mygo 1.0): ui.Services is gone: take c := ui.Current() before a goroutine starts and change signals in c.Post
-// TODO(mygo 1.0): ui.Handle is gone: an ui.Element lasts as long as the element; keep it with .Ref(&el)
-// TODO(mygo 1.0): a ui.ScrollState is made with ui.NewScrollState() and bound with .TrackScroll(state); read its X(), Y(), MaxX() and MaxY(), and scroll with state.ScrollTo(x, y) (math.MaxFloat32 is the end)
 // app is one window's reader state. The view builds that window's interface
 // from it on the UI thread; background work publishes results through
 // Window.Update. The state the app shares between windows lives on its desk.
@@ -818,7 +815,6 @@ func (a *app) watchPress(ev ui.InputEvent) {
 	if a.loop != nil {
 		a.loop.Start()
 	}
-	println("press ev", int(ev.Kind), "hold-before", a.hold)
 	switch ev.Kind {
 	case ui.InputPointerDown:
 		a.hold, a.holdFrames = true, 0
@@ -854,7 +850,9 @@ func (a *app) layoutTick() {
 
 func (a *app) libQuerySignal() *ui.Signal[string] {
 	if a.libQuerySig == nil {
-		a.libQuerySig = ui.NewSignal(a.libQuery)
+		// The field is the app's own state and the signal its form for the
+		// field: keeping the two in step here is the mirror OwnedWrite allows.
+		a.libQuerySig = ui.NewSignal(a.libQuery).OwnedWrite()
 	} else if a.libQuerySig.Peek() != a.libQuery {
 		a.libQuerySig.Set(a.libQuery)
 	}
@@ -885,7 +883,7 @@ func (a *app) settle() {
 		return
 	}
 	if wait := time.Until(a.optsAt.Add(settingsDelay)); wait > 0 {
-		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
+		// The frame after the delay lays the book out again, and says so.
 		c.After(wait, func() { a.layoutTick() })
 		return
 	}
@@ -992,8 +990,9 @@ func (a *app) notifyKind(text, kind string) {
 		return
 	}
 	a.notices = append(a.notices, toastNotice{text: text, kind: kind})
-	// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-	a.services.Invalidate()
+	// The notice is drained by the next build, which is the pass that can make
+	// the toasts: the state signal is what asks for it (see drainNotices).
+	a.changed()
 }
 
 // drainNotices hands the queued messages to the window's toasts. It runs at the
@@ -2009,8 +2008,8 @@ func main() {
 			} else {
 				a.win.SetTitle(appName)
 			}
-			// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-			a.win.Invalidate()
+			// The window is made anew by the language it shows: its key names the
+			// locale, and the body that made the text follows it (see viewKey).
 		}
 	})
 	if runtime.GOOS == "darwin" {

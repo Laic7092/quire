@@ -252,7 +252,9 @@ func (w *stripWorker) frame() {
 	c := ui.Current()
 	job := w.job
 	c.Root().Style(s.Background(s.Transparent))
-	// TODO(mygo 1.0): .Size(float32(w.tw)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// The window is made for the strip's size and kept while that holds: a job
+	// of another size makes another window, so these measures are the ones it
+	// was made at.
 	ui.Box().Ref(&w.box).Style(s.Width(float32(w.tw)), s.Height(float32(w.th))).Draw(func(p *ui.Painter, r ui.Rect) {
 		view := ui.Rect{W: job.w, H: job.h}
 		w.up.DrawBandZoom(p, job.column, job.top, job.top+job.h, view, job.ratio)

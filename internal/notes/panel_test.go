@@ -114,6 +114,7 @@ func TestPanelSavesAndDeletes(t *testing.T) {
 		t.Fatal("Select did not find note a")
 	}
 	p.Draft = "  我的想法  "
+	p.Changed()
 	tt.Frame()
 	if err := tt.Click(locales.NoteSave()); err != nil {
 		t.Fatalf("save: %v (%q)", err, tt.Texts())

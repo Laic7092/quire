@@ -54,7 +54,9 @@ func TestPanelDrawsAndOpens(t *testing.T) {
 	}
 
 	// The query filters the list without touching the disk.
+	// The panel is a retained view: the host says its model moved.
 	p.Query = "BETA"
+	p.Changed()
 	tt.Frame()
 	if tt.HasText("Alpha") {
 		t.Fatalf("query BETA still shows Alpha: %v", tt.Texts())
@@ -65,6 +67,7 @@ func TestPanelDrawsAndOpens(t *testing.T) {
 
 	// A query that matches nothing explains itself.
 	p.Query = "nothing"
+	p.Changed()
 	tt.Frame()
 	if !tt.HasText(locales.ShelfNoMatch("nothing")) {
 		t.Fatalf("empty result shows no hint: %v", tt.Texts())
@@ -72,6 +75,7 @@ func TestPanelDrawsAndOpens(t *testing.T) {
 
 	// Refresh reports to the caller instead of scanning inside View.
 	p.Query = ""
+	p.Changed()
 	tt.Frame()
 	if err := tt.Click(locales.ShelfRefresh()); err != nil {
 		t.Fatal(err)

@@ -183,7 +183,6 @@ func TestPhoneOnlyTheLongPressHaptics(t *testing.T) {
 		}
 	}
 	move := func(x, y float32) {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		a.handlePageInput(pageInput{kind: pagePointerMove, x: x, y: y})
 	}
 	up := func(x, y float32) {
@@ -243,7 +242,6 @@ func TestDesktopDragDoesNotHaptic(t *testing.T) {
 	x, y := pressPoint(t, a)
 	a.handlePageInput(pageInput{kind: pagePointerDown, x: x, y: y})
 	at = at.Add(2 * touchHold)
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	a.handlePageInput(pageInput{kind: pagePointerMove, x: x + 60, y: y + 60})
 	a.handlePageInput(pageInput{kind: pagePointerUp, x: x + 60, y: y + 60})
 	if *plays != 0 {
@@ -271,7 +269,6 @@ func TestPhoneSelectionAsksForTheMenu(t *testing.T) {
 		}
 	}
 	move := func(x, y float32) {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		a.handlePageInput(pageInput{kind: pagePointerMove, x: x, y: y})
 	}
 	up := func(x, y float32) {
@@ -329,7 +326,6 @@ func TestPhoneQuickDragSelectsNothing(t *testing.T) {
 		}
 	}
 	move := func(x, y float32) {
-		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		a.handlePageInput(pageInput{kind: pagePointerMove, x: x, y: y})
 	}
 	up := func(x, y float32) {
@@ -386,7 +382,6 @@ func TestPhoneQuickDragOnColumnSelectsNothing(t *testing.T) {
 	x, y := pressPoint(t, a)
 	a.handlePageInput(pageInput{kind: pagePointerDown, x: x, y: y})
 	at = at.Add(120 * time.Millisecond)
-	// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 	a.handlePageInput(pageInput{kind: pagePointerMove, x: x + 60, y: y + 6})
 	if len(a.selQuads) != 0 {
 		t.Fatal("a quick sideways drag marked text without the hold")

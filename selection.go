@@ -627,10 +627,15 @@ func (a *app) pageMenu(m *ui.Menu) {
 // lifted. It is built only while a selection is on the page, so nothing pops
 // over an empty page.
 func (a *app) selectionMenu() {
-	// TODO(mygo 1.0): .Left(a.pressX) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Top(a.pressY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	anchor := ui.Box().Style(s.Position(s.Absolute), s.Left(a.pressX), s.Top(a.pressY), s.Width(0), s.Height(0))
-	// TODO(mygo 1.0): ui.ContextMenuBase takes a signal in 1.0, not a pointer: keep a.selMenu in a *ui.Signal and pass it
+	// The menu stands where the press was, which is the frame the selection
+	// menu opens in.
+	anchor := ui.Box().Style(
+		s.Position(s.Absolute), s.Width(0), s.Height(0),
+		s.Dynamic(followAttr(a, func() s.Attr { return s.Left(a.pressX) })),
+		s.Dynamic(followAttr(a, func() s.Attr { return s.Top(a.pressY) })),
+	)
+	// The menu shows while its signal is true: the field is the app's own state
+	// and the signal is the form this layer reads (see boolFieldSignal).
 	m := ui.ContextMenuBase(anchor, boolFieldSignal(&a.selMenu))
 	m.Popup(func(panel ui.Element) {
 		panel.ObserveInput(a.watchPress).Style(s.Background(s.Palette.Surface), s.Radius(14), s.Padding(6), s.Width(212))

@@ -143,7 +143,10 @@ func (a *app) themeGrid() {
 func (a *app) themeCard(theme reader.Theme) {
 	c := ui.Current()
 	pal := reader.ForTheme(theme)
-	chosen := a.paperTheme(c.Theme().Dark) == theme
+	// The theme's own darkness is read once for this card: the settings panel
+	// is made again as the paper changes (see a.changed).
+	dark := ui.Untrack(func() bool { return c.Theme().Dark })
+	chosen := a.paperTheme(dark) == theme
 	card := ui.Column().Style(s.Height(55), s.Radius(12), s.Background(reader.UIColor(pal.Paper)), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).Label(themeLabel(theme))
 	switch {
 	case chosen:

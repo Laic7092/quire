@@ -8,6 +8,20 @@ import (
 	"github.com/laix/quire/locales"
 )
 
+// revision is the signal the panel layer's view reads.
+func (a *App) revision() *ui.Signal[uint64] {
+	if a.rev == nil {
+		a.rev = ui.NewSignal[uint64](0).OwnedWrite()
+	}
+	return a.rev
+}
+
+// changed says the panel layer's state moved: the view makes the open panel
+// again, in the frame that follows.
+func (a *App) changed() {
+	a.revision().Update(func(n uint64) uint64 { return n + 1 })
+}
+
 // Showing reports whether a panel is open; the host floats it over the page.
 func (a *App) Showing() bool { return a.Sidebar != SidebarNone }
 
@@ -41,6 +55,7 @@ func (a *App) Show(side string) {
 	if a.Sidebar != was {
 		a.persistSidebar()
 	}
+	a.changed()
 	switch a.Sidebar {
 	case SidebarToc:
 		a.Toc.ScrollToCurrent()
@@ -73,18 +88,22 @@ func (a *App) persistSidebar() {
 func (a *App) View() ui.Element {
 	col := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill))
 	col.Children(func() {
-		switch a.Sidebar {
-		case SidebarToc:
-			a.Toc.View()
-		case SidebarSearch:
-			a.Search.View()
-		case SidebarBookmarks:
-			a.Bookmarks.View()
-		case SidebarNotes:
-			a.Notes.View()
-		default:
-			widgets.Empty(locales.EmptyPanel(), "")
-		}
+		// The open panel is made for what it shows: a panel chosen, a book's
+		// rows rebuilt, a query answered, all say so (see changed).
+		ui.DynamicOn(a.revision().Get, func(uint64) {
+			switch a.Sidebar {
+			case SidebarToc:
+				a.Toc.View()
+			case SidebarSearch:
+				a.Search.View()
+			case SidebarBookmarks:
+				a.Bookmarks.View()
+			case SidebarNotes:
+				a.Notes.View()
+			default:
+				widgets.Empty(locales.EmptyPanel(), "")
+			}
+		})
 	})
 	return col
 }

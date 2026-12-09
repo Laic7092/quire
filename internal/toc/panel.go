@@ -42,6 +42,24 @@ type Panel struct {
 	// List keeps the scroll position. Call ScrollToCurrent after rebuilding
 	// Entries to open the panel at the chapter being read.
 	List *ui.ListElement[Entry, string]
+
+	// rev is what the view's bindings read: the host calls Changed when it
+	// moves the rows.
+	rev *ui.Signal[uint64]
+}
+
+// version is the signal the view reads its rows and count by.
+func (p *Panel) version() *ui.Signal[uint64] {
+	if p.rev == nil {
+		p.rev = ui.NewSignal[uint64](0).OwnedWrite()
+	}
+	return p.rev
+}
+
+// Changed says the rows moved: the view reads them again, in the frame that
+// follows.
+func (p *Panel) Changed() {
+	p.version().Update(func(n uint64) uint64 { return n + 1 })
 }
 
 // SelectCurrent marks the row of the chapter being read as chosen and reports
@@ -50,6 +68,7 @@ func (p *Panel) SelectCurrent() bool {
 	for i, e := range p.Entries {
 		if e.Current {
 			p.Selected = i
+			p.Changed()
 			return true
 		}
 	}
@@ -75,11 +94,7 @@ func (p *Panel) ScrollToCurrent() bool {
 // and may be called any number of times: every frame is rebuilt from the
 // panel's fields.
 func (p *Panel) View() ui.Element {
-	c := ui.Current()
-	t := c.Theme()
-	if len(p.Entries) == 0 {
-		return widgets.Empty(locales.TocEmpty(), locales.TocEmptyHint())
-	}
+	rev := p.version()
 	if p.Selected >= len(p.Entries) {
 		p.Selected = -1
 	}
@@ -88,24 +103,29 @@ func (p *Panel) View() ui.Element {
 	}
 	col := ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
 	col.Children(func() {
-		ui.Row().Style(s.Padding(8, 12, 6, 12)).Children(func() {
-			ui.Text(locales.TocCount(len(p.Entries))).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+		ui.Show(func() bool { rev.Get(); return len(p.Entries) == 0 }, func() {
+			widgets.Empty(locales.TocEmpty(), locales.TocEmptyHint())
 		})
-		ui.Divider()
-		p.List = ui.List(p.Entries, func(e Entry) string {
-			// One chapter can own several rows, so the chapter alone is not an
-			// identity: the anchor is what tells two rows of it apart.
-			return strconv.Itoa(e.Chapter) + ":" + strconv.Itoa(int(e.Anchor))
-		}, func(e Entry, r ui.ListRow) {
-			p.row(t, e, r.Index())
-		}).Style(s.Grow(1), s.Padding(2, 6))
+		ui.Show(func() bool { rev.Get(); return len(p.Entries) > 0 }, func() {
+			ui.Row().Style(s.Padding(8, 12, 6, 12)).Children(func() {
+				ui.Text(func() string { rev.Get(); return locales.TocCount(len(p.Entries)) }).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+			})
+			ui.Divider()
+			p.List = ui.List(func() []Entry { rev.Get(); return p.Entries }, func(e Entry) string {
+				// One chapter can own several rows, so the chapter alone is not an
+				// identity: the anchor is what tells two rows of it apart.
+				return strconv.Itoa(e.Chapter) + ":" + strconv.Itoa(int(e.Anchor))
+			}, func(e Entry, r ui.ListRow) {
+				p.row(e, r.Index())
+			}).Style(s.Grow(1), s.Padding(2, 6))
+		})
 	})
 	return col
 }
 
 // row draws row i: a level indent, the title and the page. The row darkens as
 // the pointer rests on it, and a click jumps to what it names.
-func (p *Panel) row(t *ui.Theme, e Entry, i int) {
+func (p *Panel) row(e Entry, i int) {
 	// A row jumps when the layout resolved its target. Without a layout only
 	// a remembered page is something to jump to.
 	disabled := !e.HasLoc && e.Page < 0
@@ -116,26 +136,27 @@ func (p *Panel) row(t *ui.Theme, e Entry, i int) {
 	}
 	bg := widgets.RowBackground(false, i == p.Selected)
 	if e.Current {
-		bg = t.Accent.Alpha(0.14)
+		bg = s.Palette.Accent.Alpha(0.14)
 	}
 	row := ui.Row().Style(s.Width(s.Fill), s.Height(height), s.Align(s.Center), s.Gap(6), s.Radius(6), s.Padding(0, 8, 0, 8+indentOf(e)), s.Background(bg), s.Hover(s.Background(s.Palette.SurfaceHover)))
 	row.Disabled(disabled)
 	row.OnClick(func() {
 		p.Selected = i
+		p.Changed()
 		p.jump(i)
 	})
 	row.Children(func() {
 		if e.Current {
-			ui.Box().Style(s.Width(3), s.Height(14), s.Radius(1.5), s.Background(t.Accent))
+			ui.Box().Style(s.Width(3), s.Height(14), s.Radius(1.5), s.Background(s.Palette.Accent))
 		}
-		text := t.Text
+		text := s.Palette.Text
 		switch {
 		case disabled:
-			text = t.TextMuted
+			text = s.Palette.TextMuted
 		case e.Current:
-			text = t.Accent
+			text = s.Palette.Accent
 		case e.Group:
-			text = t.TextMuted
+			text = s.Palette.TextMuted
 		}
 		weight := 400
 		if e.Group || e.Current {
@@ -143,7 +164,7 @@ func (p *Panel) row(t *ui.Theme, e Entry, i int) {
 		}
 		ui.Text(titleOf(e)).Style(s.FontSize(12), s.FontWeight(s.Weight(weight)), s.Grow(1), s.SingleLine(true), s.TextColor(text))
 		if e.Page >= 0 {
-			ui.Text(pageLabel(e)).Style(s.FontSize(11), s.TextColor(t.TextMuted))
+			ui.Text(pageLabel(e)).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted))
 		}
 	})
 }

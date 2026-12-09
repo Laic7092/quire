@@ -545,11 +545,15 @@ func (a *app) showWindow() *mygo.Window {
 	return a.win
 }
 
-// refresh asks a window for a frame. Work started in a reader can land after
-// its window has gone; a destroyed window takes the ask quietly.
+// refresh asks a window for the frame that shows what work on the UI thread
+// just changed. In 1.0 a window that is merely invalidated repaints what it
+// holds and reads no view again, so the ask is the state signal: the window's
+// keys and bindings are read once more (see changed). Work started in a reader
+// can land after its window has gone; a destroyed window takes the ask quietly.
 func (a *app) refresh(win *mygo.Window) {
 	if win == nil || win.IsDestroyed() {
 		return
 	}
 	win.Invalidate()
+	a.changed()
 }

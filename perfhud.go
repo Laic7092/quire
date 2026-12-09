@@ -393,7 +393,7 @@ func (a *app) perfHUD() {
 	if !a.hud.on {
 		return
 	}
-	sz := c.Size().Get()
+	sz := c.Size().Peek()
 	a.hud.winW, a.hud.winH = sz.Width, sz.Height
 	ui.Column().Style(style.Position(style.Absolute), style.Right(6), style.Top(0), style.Bottom(0), style.Width(hudPanelWidth), style.Align(style.Center), style.Justify(style.Center)).PassThrough(true).Children(func() {
 		ui.Box().Style(style.Width(hudPanelWidth), style.Height(hudPanelHeight)).PassThrough(true).Draw(a.drawHUD)

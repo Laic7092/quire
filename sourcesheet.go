@@ -71,7 +71,9 @@ type sourceSettingField struct {
 
 func (f *sourceSettingField) signal() *ui.Signal[string] {
 	if f.sig == nil {
-		f.sig = ui.NewSignal(f.value)
+		// The field is the model and the signal its form in the input: the
+		// mirror is an owned write.
+		f.sig = ui.NewSignal(f.value).OwnedWrite()
 		ui.Watch(f.sig.Get, func(v, _ string) { f.value = v })
 	} else if f.sig.Peek() != f.value {
 		f.sig.Set(f.value)
@@ -105,7 +107,7 @@ var knownSourceIDs = []source.ID{"zlib", "legado", "wenku8"}
 // available, otherwise a localized fallback.
 func (f *sourceSheet) querySignal() *ui.Signal[string] {
 	if f.querySig == nil {
-		f.querySig = ui.NewSignal(f.query)
+		f.querySig = ui.NewSignal(f.query).OwnedWrite()
 	} else if f.querySig.Peek() != f.query {
 		f.querySig.Set(f.query)
 	}
@@ -175,11 +177,11 @@ func (a *app) sourceDialog(t *ui.Theme) {
 	// plain backdrop and lets the card below be the only panel on screen.
 	ui.DialogBase(boolFieldSignal(&a.find.shown), func(backdrop, panel ui.Element) {
 		backdrop.ObserveInput(a.watchPress).Style(style.Background(style.RGBA(0, 0, 0, 0.4)))
-		sz := c.Size().Get()
+		sz := c.Size().Peek()
 		w, h := sz.Width, sz.Height
 		panel.ObserveInput(a.watchPress).Style(style.Width(min(sheetWidth, w-2*dialogMargin)),
 			style.Height(min(sheetHeight, h-2*dialogMargin)), style.Radius(14),
-			style.Background(bg), style.BorderWidth(1), style.BorderColor(reader.UIColor(pal.Line)),
+			style.Background(bg), style.BorderWidth(1), style.BorderColor(follow(a, func() style.Color { return reader.UIColor(pal.Line) })),
 			style.Shadow(style.BoxShadow{Y: 16, Blur: 40, Color: style.RGBA(0, 0, 0, 0.32)}), style.Overflow(style.Clip))
 		panel.Children(func() {
 			a.sourceSheetHeader(t, text, muted)
@@ -196,11 +198,11 @@ func (a *app) sourceDialog(t *ui.Theme) {
 func (a *app) sourceSheetHeader(t *ui.Theme, text, muted style.Color) {
 	pal := a.chrome
 	ui.Row().Style(style.Width(style.Fill), style.Height(54), style.Padding(0, 16), style.Align(style.Center)).Children(func() {
-		ui.Text(locales.SourceSheetTitle()).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(text), style.Grow(1))
+		ui.Text(locales.SourceSheetTitle()).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(follow(a, func() style.Color { return text })), style.Grow(1))
 		closeBtn := ui.Box().Style(style.Width(28), style.Height(28), style.Radius(14), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(t.SurfaceHover))).Label(locales.SourceSheetDone())
 		closeBtn.OnClick(func() { a.setOpen(&a.find.shown, false) })
 		closeBtn.Children(func() {
-			ui.Icon(icons.Close).Style(style.Width(16), style.Height(16), style.TextColor(muted))
+			ui.Icon(icons.Close).Style(style.Width(16), style.Height(16), style.TextColor(follow(a, func() style.Color { return muted })))
 		})
 	})
 	a.sourceSheetSearchRow(pal)
@@ -224,11 +226,11 @@ func (a *app) sourceSheetSearchRow(pal reader.Palette) {
 		})
 		field.Placeholder(locales.SourceSheetSearchPlaceholder()).Label(locales.Search())
 		field.Style(style.Width(style.Fill))
-		searchBtn := ui.Box().Style(style.Height(32), style.Padding(0, 14), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Accent)), style.Cursor(style.CursorPointer)).
+		searchBtn := ui.Box().Style(style.Height(32), style.Padding(0, 14), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Accent) })), style.Cursor(style.CursorPointer)).
 			Label(locales.Search())
 		searchBtn.OnClick(func() { a.find.startSearch(a) })
 		searchBtn.Children(func() {
-			ui.Text(locales.Search()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(reader.UIColor(pal.OnAccent)))
+			ui.Text(locales.Search()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return reader.UIColor(pal.OnAccent) })))
 		})
 	})
 }
@@ -258,7 +260,7 @@ func (a *app) sourceSheetFilter(t *ui.Theme, text, muted style.Color) {
 				chip := ui.Box().Style(style.Height(28), style.Padding(0, 12), style.Radius(14), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Background(bg), style.Hover(style.Background(t.SurfaceHover))).Label(labels[i])
 				chip.OnClick(func() { a.find.filter = id })
 				chip.Children(func() {
-					ui.Text(labels[i]).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(ink))
+					ui.Text(labels[i]).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return ink })))
 				})
 				// A settings gear for configurable or importable sources.
 				if id != "" && a.sources != nil {
@@ -269,7 +271,7 @@ func (a *app) sourceSheetFilter(t *ui.Theme, text, muted style.Color) {
 						gid := id
 						gear.OnClick(func() { a.showSourceSettings(gid) })
 						gear.Children(func() {
-							ui.Icon(icons.Gear).Style(style.Width(12), style.Height(12), style.TextColor(muted))
+							ui.Icon(icons.Gear).Style(style.Width(12), style.Height(12), style.TextColor(follow(a, func() style.Color { return muted })))
 						})
 					}
 				}
@@ -287,7 +289,7 @@ func (a *app) sourceSheetStatus(t *ui.Theme, muted style.Color) {
 	ui.Row().Style(style.Width(style.Fill), style.Height(28), style.Padding(0, 16), style.Gap(12), style.Align(style.Center)).Children(func() {
 		if f.searching {
 			ui.Spinner().Style(style.Width(14), style.Height(14))
-			ui.Text(locales.SourceSheetSearching()).Style(style.FontSize(11), style.TextColor(muted))
+			ui.Text(locales.SourceSheetSearching()).Style(style.FontSize(11), style.TextColor(follow(a, func() style.Color { return muted })))
 		}
 		ui.Spacer()
 		// Per-source status chips.
@@ -313,7 +315,7 @@ func (a *app) sourceSheetStatus(t *ui.Theme, muted style.Color) {
 			default:
 				msg = name
 			}
-			ui.Text(msg).Style(style.FontSize(10), style.TextColor(muted), style.SingleLine(true))
+			ui.Text(msg).Style(style.FontSize(10), style.TextColor(follow(a, func() style.Color { return muted })), style.SingleLine(true))
 		}
 	})
 	ui.Box().Style(style.Width(style.Fill), style.Height(1), style.Background(muted.Alpha(0.15)))
@@ -337,7 +339,7 @@ func (a *app) sourceSheetResults(t *ui.Theme, text, muted style.Color) {
 			case strings.TrimSpace(f.query) != "" && !f.searching:
 				msg = locales.SourceSheetNoResults()
 			}
-			ui.Text(msg).Style(style.FontSize(13), style.TextColor(muted), style.TextAlign(style.Center))
+			ui.Text(msg).Style(style.FontSize(13), style.TextColor(follow(a, func() style.Color { return muted })), style.TextAlign(style.Center))
 		})
 		return
 	}
@@ -366,7 +368,7 @@ func (a *app) sourceResultRow(row ui.ListRow, r sourceRow, text, muted style.Col
 	selected := row.Selected()
 	item := ui.Box().Style(style.Width(style.Fill), style.Padding(8, 12), style.Radius(8), style.Cursor(style.CursorPointer)).Label(book.Title)
 	if selected {
-		item.Style(style.Background(reader.UIColor(pal.Pressed)))
+		item.Style(style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Pressed) })))
 	} else {
 		item.Style(style.Hover(style.Background(style.Palette.SurfaceHover)))
 	}
@@ -382,17 +384,17 @@ func (a *app) sourceResultRow(row ui.ListRow, r sourceRow, text, muted style.Col
 					label = string(ch)
 					break
 				}
-				ui.Text(label).Style(style.FontSize(18), style.FontWeight(600), style.TextColor(muted))
+				ui.Text(label).Style(style.FontSize(18), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return muted })))
 			})
 
 			ui.Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
-				ui.Text(book.Title).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(text), style.SingleLine(true))
+				ui.Text(book.Title).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })), style.SingleLine(true))
 				if book.Author != "" {
-					ui.Text(book.Author).Style(style.FontSize(12), style.TextColor(muted), style.SingleLine(true))
+					ui.Text(book.Author).Style(style.FontSize(12), style.TextColor(follow(a, func() style.Color { return muted })), style.SingleLine(true))
 				}
 				meta := sourceMeta(a, book)
 				if meta != "" {
-					ui.Text(meta).Style(style.FontSize(11), style.TextColor(muted), style.SingleLine(true))
+					ui.Text(meta).Style(style.FontSize(11), style.TextColor(follow(a, func() style.Color { return muted })), style.SingleLine(true))
 				}
 				if book.Description != "" {
 					desc := book.Description
@@ -405,12 +407,11 @@ func (a *app) sourceResultRow(row ui.ListRow, r sourceRow, text, muted style.Col
 			})
 
 			if !a.find.busy() {
-				dl := ui.Box().Style(style.Height(28), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Accent)), style.Cursor(style.CursorPointer)).
+				dl := ui.Box().Style(style.Height(28), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Accent) })), style.Cursor(style.CursorPointer)).
 					Label(locales.SourceSheetDownload())
 				dl.OnClick(func() { a.find.download(a, book) })
 				dl.Children(func() {
-					// TODO(mygo 1.0): .TextColor(reader.UIColor(pal.OnAccent)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(locales.SourceSheetDownload()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(reader.UIColor(pal.OnAccent)))
+					ui.Text(locales.SourceSheetDownload()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return reader.UIColor(pal.OnAccent) })))
 				})
 			}
 		})
@@ -420,30 +421,27 @@ func (a *app) sourceResultRow(row ui.ListRow, r sourceRow, text, muted style.Col
 func (a *app) sourceDownloadBar(t *ui.Theme, text, muted style.Color) {
 	pal := a.chrome
 	f := a.find
-	prog := f.progress()
-	// TODO(mygo 1.0): .Background(reader.UIColor(pal.Pressed)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 16), style.Gap(6), style.Background(reader.UIColor(pal.Pressed))).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Padding(10, 16), style.Gap(6), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Pressed) }))).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center), style.Gap(10)).Children(func() {
 			ui.Spinner().Style(style.Width(16), style.Height(16))
-			ui.Text(locales.SourceSheetDownloading()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(text), style.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if prog.Total > 0 {
+			ui.Text(locales.SourceSheetDownloading()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })), style.Grow(1))
+			ui.Show(follow(a, func() bool { return f.progress().Total > 0 }), func() {
+				prog := f.progress()
 				p := float64(prog.Done) / float64(prog.Total)
-				ui.Textf("%d%%", int(p*100)).Style(style.FontSize(11), style.TextColor(muted))
-			}
-			// TODO(mygo 1.0): .Background(reader.UIColor(pal.Line)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			cancel := ui.Box().Style(style.Height(26), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Line)), style.Cursor(style.CursorPointer)).Label(locales.SourceSheetCancel())
+				ui.Textf("%d%%", int(p*100)).Style(style.FontSize(11), style.TextColor(follow(a, func() style.Color { return muted })))
+			})
+			cancel := ui.Box().Style(style.Height(26), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Line) })), style.Cursor(style.CursorPointer)).Label(locales.SourceSheetCancel())
 			cancel.OnClick(func() { f.cancelDownload() })
 			cancel.Children(func() {
-				ui.Text(locales.SourceSheetCancel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(text))
+				ui.Text(locales.SourceSheetCancel()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })))
 			})
 		})
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if prog.Total > 0 {
+		ui.Show(follow(a, func() bool { return f.progress().Total > 0 }), func() {
+			prog := f.progress()
 			ui.ProgressBar(float64(prog.Done)/float64(prog.Total)).Style(style.Width(style.Fill), style.Height(4))
-		} else {
+		}, func() {
 			ui.ProgressBar(-1).Style(style.Width(style.Fill), style.Height(4))
-		}
+		})
 	})
 }
 
@@ -473,17 +471,13 @@ func (a *app) sourceNotConfigured(id source.ID) bool {
 func (a *app) sourceDownloadDoneBar(t *ui.Theme, text, muted style.Color) {
 	pal := a.chrome
 	saved := a.find.saved()
-	// TODO(mygo 1.0): .Background(reader.UIColor(pal.Pressed)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Style(style.Width(style.Fill), style.Height(40), style.Padding(0, 16), style.Gap(10), style.Align(style.Center), style.Background(reader.UIColor(pal.Pressed))).Children(func() {
-		// TODO(mygo 1.0): .TextColor(reader.UIColor(pal.Accent)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(icons.Check).Style(style.Width(16), style.Height(16), style.TextColor(reader.UIColor(pal.Accent)))
-		ui.Text(locales.SourceSheetDownloaded(saved.Title)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(text), style.Grow(1))
-		// TODO(mygo 1.0): .Background(reader.UIColor(pal.Accent)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		openBtn := ui.Box().Style(style.Height(26), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Accent)), style.Cursor(style.CursorPointer)).Label(locales.SourceSheetOpen())
+	ui.Row().Style(style.Width(style.Fill), style.Height(40), style.Padding(0, 16), style.Gap(10), style.Align(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Pressed) }))).Children(func() {
+		ui.Icon(icons.Check).Style(style.Width(16), style.Height(16), style.TextColor(follow(a, func() style.Color { return reader.UIColor(pal.Accent) })))
+		ui.Text(locales.SourceSheetDownloaded(saved.Title)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })), style.Grow(1))
+		openBtn := ui.Box().Style(style.Height(26), style.Padding(0, 10), style.Radius(6), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Accent) })), style.Cursor(style.CursorPointer)).Label(locales.SourceSheetOpen())
 		openBtn.OnClick(func() { a.openPath(saved.Path) })
 		openBtn.Children(func() {
-			// TODO(mygo 1.0): .TextColor(reader.UIColor(pal.OnAccent)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(locales.SourceSheetOpen()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(reader.UIColor(pal.OnAccent)))
+			ui.Text(locales.SourceSheetOpen()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return reader.UIColor(pal.OnAccent) })))
 		})
 	})
 }
@@ -595,7 +589,8 @@ func (a *app) sourceSheetSettings(t *ui.Theme, text, muted style.Color) {
 	pal := a.chrome
 	bg := reader.UIColor(pal.Popover)
 
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	// A phone's sheet or the desk's dialog: the window is made again when the
+	// phone layout changes (see viewKey).
 	if a.compact() {
 		// A phone shows a shop's settings as a sheet too: the form scrolls under
 		// the sheet's own title, and drag or back closes it.
@@ -611,18 +606,18 @@ func (a *app) sourceSheetSettings(t *ui.Theme, text, muted style.Color) {
 
 	ui.DialogBase(boolFieldSignal(&a.find.settingsOpen), func(backdrop, panel ui.Element) {
 		backdrop.ObserveInput(a.watchPress).Style(style.Background(style.RGBA(0, 0, 0, 0.4)))
-		sz := c.Size().Get()
+		sz := c.Size().Peek()
 		w, h := sz.Width, sz.Height
 		panel.ObserveInput(a.watchPress).Style(style.Width(min(420, w-2*dialogMargin)), style.MaxHeight(h-2*dialogMargin),
 			style.Radius(14), style.Background(bg),
-			style.BorderWidth(1), style.BorderColor(reader.UIColor(pal.Line)), style.Shadow(style.BoxShadow{Y: 16, Blur: 40, Color: style.RGBA(0, 0, 0, 0.32)}))
+			style.BorderWidth(1), style.BorderColor(follow(a, func() style.Color { return reader.UIColor(pal.Line) })), style.Shadow(style.BoxShadow{Y: 16, Blur: 40, Color: style.RGBA(0, 0, 0, 0.32)}))
 		panel.Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Height(50), style.Padding(0, 16), style.Align(style.Center)).Children(func() {
-				ui.Text(name).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(text), style.Grow(1))
+				ui.Text(name).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(follow(a, func() style.Color { return text })), style.Grow(1))
 				closeBtn := ui.Box().Style(style.Width(28), style.Height(28), style.Radius(14), style.Align(style.Center), style.Justify(style.Center), style.Cursor(style.CursorPointer), style.Hover(style.Background(t.SurfaceHover))).Label(locales.SourceSheetDone())
 				closeBtn.OnClick(func() { a.setOpen(&a.find.settingsOpen, false) })
 				closeBtn.Children(func() {
-					ui.Icon(icons.Close).Style(style.Width(16), style.Height(16), style.TextColor(muted))
+					ui.Icon(icons.Close).Style(style.Width(16), style.Height(16), style.TextColor(follow(a, func() style.Color { return muted })))
 				})
 			})
 
@@ -643,14 +638,14 @@ func (a *app) sourceSettingsForm(t *ui.Theme, text, muted style.Color) {
 	if cfg, ok := a.sources.Configurable(id); ok {
 		settings := cfg.Settings()
 		if len(settings) == 0 {
-			ui.Text(locales.SourceSheetNotConfigured(sourceName(a, id))).Style(style.FontSize(13), style.TextColor(muted))
+			ui.Text(locales.SourceSheetNotConfigured(sourceName(a, id))).Style(style.FontSize(13), style.TextColor(follow(a, func() style.Color { return muted })))
 		} else {
 			for i := range settings {
 				s := settings[i]
 				ui.Column().Style(style.Width(style.Fill), style.Gap(2)).Children(func() {
-					ui.Text(s.Label).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(text))
+					ui.Text(s.Label).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })))
 					if s.Help != "" {
-						ui.Text(s.Help).Style(style.FontSize(10), style.TextColor(muted))
+						ui.Text(s.Help).Style(style.FontSize(10), style.TextColor(follow(a, func() style.Color { return muted })))
 					}
 					field := ui.TextInput(a.find.settingFields[i].signal()).Placeholder(s.Placeholder).Style(style.Width(style.Fill))
 					if s.Secret {
@@ -659,7 +654,7 @@ func (a *app) sourceSettingsForm(t *ui.Theme, text, muted style.Color) {
 					_ = field
 				})
 				if s.Secret {
-					ui.Text(locales.SourceSheetSecretNote()).Style(style.FontSize(10), style.TextColor(muted))
+					ui.Text(locales.SourceSheetSecretNote()).Style(style.FontSize(10), style.TextColor(follow(a, func() style.Color { return muted })))
 				}
 			}
 		}
@@ -668,25 +663,26 @@ func (a *app) sourceSettingsForm(t *ui.Theme, text, muted style.Color) {
 	// Importer buttons.
 	if _, ok := a.sources.Importer(id); ok {
 		ui.Row().Style(style.Gap(8), style.Padding(6, 0, 0, 0)).Children(func() {
-			importBtn := ui.Box().Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Accent)), style.Cursor(style.CursorPointer)).
+			importBtn := ui.Box().Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Accent) })), style.Cursor(style.CursorPointer)).
 				Label(locales.SourceSheetImport())
 			importBtn.OnClick(func() { a.importSourceDefinitions(id) })
 			importBtn.Children(func() {
-				ui.Text(locales.SourceSheetImport()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(reader.UIColor(pal.OnAccent)))
+				ui.Text(locales.SourceSheetImport()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return reader.UIColor(pal.OnAccent) })))
 			})
 
-			exportBtn := ui.Box().Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(reader.UIColor(pal.Raised)), style.Cursor(style.CursorPointer)).
+			exportBtn := ui.Box().Style(style.Height(32), style.Padding(0, 12), style.Radius(8), style.Align(style.Center), style.Justify(style.Center), style.Background(follow(a, func() style.Color { return reader.UIColor(pal.Raised) })), style.Cursor(style.CursorPointer)).
 				Label(locales.SourceSheetExport())
 			exportBtn.OnClick(func() { a.exportSourceDefinitions(id) })
 			exportBtn.Children(func() {
-				ui.Text(locales.SourceSheetExport()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(text))
+				ui.Text(locales.SourceSheetExport()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(follow(a, func() style.Color { return text })))
 			})
 		})
 	}
 
 	// Save / done.
 	ui.Row().Style(style.Gap(8), style.Justify(style.End), style.Padding(10, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): this handler changes a.find.settingsOpen, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+		// setOpen moves the field and the signal the layer reads, so the sheet
+		// closes in this pass rather than in the next (see setOpen).
 		ui.Button(locales.SourceSheetDone()).OnClick(func() {
 			a.setOpen(&a.find.settingsOpen, false)
 		})

@@ -13,17 +13,18 @@ var boolFields sync.Map // map[*bool]*ui.Signal[bool]
 
 func boolFieldSignal(p *bool) *ui.Signal[bool] {
 	if v, ok := boolFields.Load(p); ok {
-		sig := v.(*ui.Signal[bool])
+		sig := v.(*ui.Signal[bool]).OwnedWrite()
 		if sig.Peek() != *p {
 			sig.Set(*p)
 		}
 		return sig
 	}
-	sig := ui.NewSignal(*p)
-	// The widget writes the signal; the field follows it on the next frame,
+	// The widget writes the signal and the field follows it on the next frame,
 	// which is what the app's own reads see (see syncFields). A watch would be
 	// disposed with the element that asked for it, and a sheet's close outlives
-	// nobody: the layer it closed.
+	// nobody: the layer it closed. The signal is the field's form in the UI, so
+	// keeping the two in step is the mirror OwnedWrite allows.
+	sig := ui.NewSignal(*p).OwnedWrite()
 	fieldSyncs = append(fieldSyncs, func() bool {
 		if v := sig.Peek(); v != *p {
 			*p = v
@@ -52,18 +53,20 @@ func syncFields() bool {
 	return moved
 }
 
-// floatFields keeps one signal per float field a slider binds to.
+// floatFields keeps one signal per float field a slider binds to. Like the
+// boolean fields, the signal is the field's form in the UI and the field is the
+// app's own state, so the mirror is an owned write.
 var floatFields sync.Map // map[*float64]*ui.Signal[float64]
 
 func floatFieldSignal(p *float64) *ui.Signal[float64] {
 	if v, ok := floatFields.Load(p); ok {
-		sig := v.(*ui.Signal[float64])
+		sig := v.(*ui.Signal[float64]).OwnedWrite()
 		if sig.Peek() != *p {
 			sig.Set(*p)
 		}
 		return sig
 	}
-	sig := ui.NewSignal(*p)
+	sig := ui.NewSignal(*p).OwnedWrite()
 	fieldSyncs = append(fieldSyncs, func() bool {
 		if v := sig.Peek(); v != *p {
 			*p = v
@@ -79,7 +82,6 @@ func floatFieldSignal(p *float64) *ui.Signal[float64] {
 // signal the layer reads, so the layer closes on the click rather than on the
 // next build that happens to look at the field.
 func (a *app) setOpen(p *bool, v bool) {
-	println("setOpen", v, "was", *p)
 	*p = v
 	// The signal is the form the layer reads, made the first time the layer is
 	// built: before that, and with no window, the field is all there is.

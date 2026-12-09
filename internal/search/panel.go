@@ -37,6 +37,9 @@ type Panel struct {
 
 	query *ui.Signal[string]
 	list  *ui.ListElement[Hit, string]
+	// rev is what the panel's rows and status are read by: the host calls
+	// Changed when it moves what the view shows (see View).
+	rev *ui.Signal[uint64]
 	// shownQuery is the query the list was last positioned for. A new one
 	// starts the list at the top again: the rows are a different set, so the
 	// old scroll position names nothing in them.
@@ -44,9 +47,27 @@ type Panel struct {
 }
 
 // View draws the search field, a status line, and one row per hit.
+// version is the signal the view's bindings read: it moves when the host says
+// the panel's model did.
+func (p *Panel) version() *ui.Signal[uint64] {
+	if p.rev == nil {
+		p.rev = ui.NewSignal[uint64](0).OwnedWrite()
+	}
+	return p.rev
+}
+
+// Changed says the hits or the status moved: the view reads them again, in the
+// frame that follows.
+func (p *Panel) Changed() {
+	p.version().Update(func(n uint64) uint64 { return n + 1 })
+	// A query the host moved shows its own results from the top: the rows of
+	// the one before name nothing in them.
+	p.resetScroll()
+}
+
 func (p *Panel) querySignal() *ui.Signal[string] {
 	if p.query == nil {
-		p.query = ui.NewSignal(p.Query)
+		p.query = ui.NewSignal(p.Query).OwnedWrite()
 	} else if p.query.Peek() != p.Query {
 		p.query.Set(p.Query)
 	}
@@ -81,40 +102,50 @@ func (p *Panel) View() ui.Element {
 			field.Label(locales.SearchFieldLabel()).Style(s.Grow(1))
 		})
 
-		// The field has written what the reader typed back to Query, so the rest
-		// of the pass reads this frame's query, not the previous one.
+		// The field has written what the reader typed back to Query, and the
+		// list starts at the top of a query it was not showing.
 		p.resetScroll()
-		empty := strings.TrimSpace(p.Query) == ""
-		noHits := !empty && len(p.Hits) == 0
+		rev := p.version()
+		empty := func() bool { return strings.TrimSpace(query.Get()) == "" }
+		noHits := func() bool { return !empty() && len(p.Hits) == 0 }
 		// A query with no hits words its status as the empty state's title, so
 		// the line under the field would say the same thing twice.
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if line := p.statusText(); line != "" && !noHits {
+		ui.Show(func() bool {
+			rev.Get()
+			return p.statusText() != "" && !noHits()
+		}, func() {
 			ui.Row().Style(s.Padding(0, 12, 6, 12)).Children(func() {
-				ui.Text(line).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
+				ui.Text(func() string { rev.Get(); return p.statusText() }).Style(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.SingleLine(true))
 			})
-		}
+		})
 		ui.Divider()
 
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case empty:
+		// The panel shows one of three things, and whichever it is follows the
+		// query and the hits.
+		ui.Show(func() bool { rev.Get(); return empty() }, func() {
 			widgets.Empty(locales.SearchEmptyTitle(), locales.SearchEmptyHint())
-		case noHits:
+		})
+		ui.Show(func() bool { rev.Get(); return noHits() }, func() {
 			widgets.Empty(p.statusText(), locales.SearchNoHitsHint())
-		default:
+		})
+		ui.Show(func() bool { rev.Get(); return !empty() && len(p.Hits) > 0 }, func() {
 			// A row belongs to its hit, not to its place in the list, so a
 			// re-run of the same query keeps the reader's place among results
 			// that are still there.
-			p.list = ui.List(p.Hits, func(h Hit) string {
-				return fmt.Sprintf("%d:%d:%d", h.Chapter, h.Loc.Node, h.Loc.Offset)
-			}, func(h Hit, r ui.ListRow) {
+			p.list = ui.List(func() []Hit { rev.Get(); return p.Hits }, hitKey, func(h Hit, r ui.ListRow) {
 				p.row(h, r.Index())
 			}).Style(s.Grow(1), s.Padding(2, 6))
-		}
+		})
 	})
 
 	return col
+}
+
+// hitKey names a row by the hit it shows: one query can hold two hits at the
+// same offset of the same node, and a row that is not the same hit must not be
+// the same row.
+func hitKey(h Hit) string {
+	return fmt.Sprintf("%d:%d:%d", h.Chapter, h.Loc.Node, h.Loc.Offset)
 }
 
 // resetScroll starts the list at the top when the query changed: the hits of
@@ -150,7 +181,6 @@ func (p *Panel) statusText() string {
 // row draws one hit: the chapter and its page, then the snippet with the match
 // marked. The row darkens as the pointer rests on it, and a click jumps there.
 func (p *Panel) row(h Hit, i int) {
-
 	label := strings.TrimSpace(h.Title)
 	if label == "" {
 		label = locales.SearchChapter(h.Chapter + 1)
