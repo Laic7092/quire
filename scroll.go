@@ -262,7 +262,6 @@ func (a *app) drawScroll(p *ui.Painter, r ui.Rect) {
 	key := a.stripKeyNow(column, scale, view)
 	if !preview {
 		a.syncStrips(key, show)
-		a.pumpStrips()
 	}
 	first := stripIndex(show, key.height)
 	last := int(math.Floor(float64((show + view.H) / key.height)))

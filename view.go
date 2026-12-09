@@ -211,6 +211,10 @@ func (a *app) view() {
 		a.mSurface, a.mArea, a.mBody = a.surface.Bounds(), a.area.Bounds(), a.body.Bounds()
 		a.mHeadBar, a.mHeadLeft, a.mHeadRight = a.headBar.Bounds(), a.headLeft.Bounds(), a.headRight.Bounds()
 		a.frame()
+		// A strip is baked between frames, while the reader rests: MyGo 1.0 keeps
+		// one graph for the process, so the offscreen window is framed here and
+		// not on a goroutine of its own (see stripworker.go).
+		a.bakeStrip()
 		switch {
 		case a.gestureActive(), a.turning != nil:
 			// A gesture and a turn paint the page they already hold: what they

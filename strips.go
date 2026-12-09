@@ -117,33 +117,31 @@ func (a *app) stripWorkerOf() *stripWorker {
 	return a.stripWork
 }
 
-// pumpStrips takes the strips the baker finished since the last frame. It never
-// waits: the frame draws what it has, and the frame after it draws the rest.
-func (a *app) pumpStrips() {
+// bakeStrip bakes the strip the last frame asked for, if one is waiting, and
+// keeps it for the frames that draw it. It runs between frames, on the window's
+// own thread, and only while the reader rests: a bake is the one thing a
+// scrolling frame cannot afford, so a scroll pays the replay of the display
+// lists it already has (see drawBand) and the strips are baked for the place the
+// reader stops at.
+func (a *app) bakeStrip() {
 	if a.strips.entry == nil || a.stripWork == nil {
 		return
 	}
-	got := a.stripWork.take()
-	if len(got) == 0 {
+	if a.gestureActive() || a.turning != nil || a.scrollMoving() {
 		return
 	}
-	landed := false
-	for _, d := range got {
-		if d.key != a.strips.key || d.pix == nil {
-			continue
-		}
-		delete(a.strips.asked, d.index)
-		if _, ok := a.strips.entry[d.index]; ok {
-			continue
-		}
-		w, h := d.pix.Bounds().Dx(), d.pix.Bounds().Dy()
-		a.strips.entry[d.index] = &stripImage{bmp: ui.NewBitmap(d.pix), bytes: w * h * 4}
-		landed = true
+	d := a.stripWork.bakeOne()
+	if d == nil || d.key != a.strips.key || d.pix == nil {
+		return
 	}
-	if landed {
-		// The strip that came back is a frame to draw: the one after this.
-		a.services.Invalidate()
+	if _, ok := a.strips.entry[d.index]; ok {
+		return
 	}
+	w, h := d.pix.Bounds().Dx(), d.pix.Bounds().Dy()
+	a.strips.entry[d.index] = &stripImage{bmp: ui.NewBitmap(d.pix), bytes: w * h * 4}
+	// The strip landed after the frame that asked for it: the next frame shows
+	// it in place of the replay.
+	a.services.Invalidate()
 }
 
 // askStrip hands one strip to the baker. A strip that is here already, or that

@@ -17,25 +17,22 @@ import (
 // drawn at once cost a phone 20 to 50 ms, more than the refresh the frame has to
 // fit in.
 //
-// So it happens where no frame is waiting: a goroutine of the window's own,
-// with an offscreen window of its own to draw through, the way a browser bakes
-// a page into an OffscreenCanvas. A frame shows what came back and asks for the
-// next strip; a frame never waits on this one, and a strip that is late costs
-// the frame the replay of the display lists it would have shown, which is a
-// millisecond rather than the fifty it takes to bake.
+// MyGo 1.0 keeps one signal graph and one element stack for the whole process,
+// so a second window cannot make frames on a goroutine of its own: two threads
+// framing at once corrupt the stack the toolkit pushes contexts on. The strip is
+// therefore baked on the window's own thread, between frames and only while the
+// reader is not moving: the frame that first shows a place replays its display
+// lists in the meantime (see drawBand), and a scroll that starts again finds the
+// strips it baked while the reader rested.
 type stripWorker struct {
 	fonts *reader.Fonts
 	// up draws the strips here, with a painter of its own: the window's painter
-	// holds the glyphs and images of the frame it draws, and a second goroutine
-	// drawing through it would be two threads in one cache.
+	// holds the glyphs and images of the frame it draws, and the two are then
+	// drawn one after the other, in this worker's own window.
 	up *reader.UIPainter
-	// jobs holds the strips asked for, newest last: at most the viewport's two
-	// and the one ahead, so a strip the reader has scrolled past is dropped when
-	// the next frame asks for where they are now.
-	jobs chan stripJob
-	// done holds the strips baked, for the frame to take.
-	done   chan stripDone
-	closed chan struct{}
+	// pending is the strip asked for most recently: a strip the reader has
+	// scrolled past is dropped when the frame asks for where they are now.
+	pending *stripJob
 	// tt is the offscreen window the strips are drawn in, made once and reused:
 	// a runtime of its own costs the font and layout state of one, which is not
 	// something to build a screenful of times.
@@ -45,16 +42,6 @@ type stripWorker struct {
 	// paint again: a retained window paints nothing it was not told to.
 	box ui.Element
 	job stripJob
-	// imgs carries the book's images to this painter: they are decoded on the
-	// frame's thread and drawn here, and a strip cannot show one it was not
-	// given.
-	imgs chan stripImg
-}
-
-// stripImg is one image of the book, for the worker's own painter.
-type stripImg struct {
-	id   paint.ImageID
-	data []byte
 }
 
 // stripJob is one strip to bake: a band of the column, from its first content
@@ -87,54 +74,32 @@ func newStripWorker(fonts *reader.Fonts, share *reader.UIPainter) *stripWorker {
 		return nil
 	}
 	w := &stripWorker{
-		fonts:  fonts,
-		up:     reader.NewUIPainter(nil, fonts),
-		jobs:   make(chan stripJob, 3),
-		done:   make(chan stripDone, 4),
-		closed: make(chan struct{}),
-		imgs:   make(chan stripImg, 64),
+		fonts: fonts,
+		up:    reader.NewUIPainter(nil, fonts),
 	}
 	w.up.ShareGlyphCaches(share)
-	go w.run()
 	return w
 }
 
-// close stops the baker.
+// close drops the offscreen window and what it holds.
 func (w *stripWorker) close() {
 	if w == nil {
 		return
 	}
-	select {
-	case <-w.closed:
-	default:
-		close(w.closed)
-	}
+	w.pending = nil
+	w.box = ui.Element{}
+	w.tt = nil
+	w.tw, w.th = 0, 0
 }
 
-// ask hands a strip to the baker, unless its queue is full of the ones the
-// reader has already passed: the newest ask is the one worth baking.
+// ask hands a strip to the baker. The newest ask is the one worth baking: the
+// frame asks again for the place the reader is at, and a strip that went with
+// the scroll before it is not worth the pixels.
 func (w *stripWorker) ask(job stripJob) {
 	if w == nil {
 		return
 	}
-	select {
-	case <-w.closed:
-		return
-	default:
-	}
-	select {
-	case w.jobs <- job:
-		return
-	default:
-	}
-	select {
-	case <-w.jobs:
-	default:
-	}
-	select {
-	case w.jobs <- job:
-	default:
-	}
+	w.pending = &job
 }
 
 // setImage hands the worker's painter one of the book's images.
@@ -142,80 +107,25 @@ func (w *stripWorker) setImage(id paint.ImageID, data []byte) {
 	if w == nil {
 		return
 	}
-	select {
-	case <-w.closed:
-		return
-	case w.imgs <- stripImg{id: id, data: data}:
-	}
+	w.up.SetImage(id, data)
 }
 
-// drainImages gives the painter the images that came since the last strip.
-func (w *stripWorker) drainImages() {
-	for {
-		select {
-		case im := <-w.imgs:
-			w.up.SetImage(im.id, im.data)
-		default:
-			return
-		}
-	}
-}
-
-// take returns the strips baked, without waiting for one.
-func (w *stripWorker) take() []stripDone {
-	if w == nil {
+// bakeOne bakes the strip asked for, if one is waiting, and returns it. It runs
+// on the window's own thread, between frames: the caller shows what it returns
+// in the frame that follows.
+func (w *stripWorker) bakeOne() *stripDone {
+	if w == nil || w.pending == nil {
 		return nil
 	}
-	var out []stripDone
-	for {
-		select {
-		case d := <-w.done:
-			out = append(out, d)
-		default:
-			return out
-		}
+	job := *w.pending
+	w.pending = nil
+	start := time.Now()
+	pix := w.draw(job)
+	if pix == nil {
+		return nil
 	}
-}
-
-// run bakes the strips it is asked for, one at a time.
-func (w *stripWorker) run() {
-	for {
-		var job stripJob
-		select {
-		case <-w.closed:
-			return
-		case job = <-w.jobs:
-		}
-		w.drainImages()
-		// The strip the reader has scrolled past is not worth the pixels: a
-		// bake that lands for another place is dropped by the frame that takes
-		// it (see pumpStrips), but stopping early keeps the baker on what is
-		// coming.
-		start := time.Now()
-		pix := w.draw(job)
-		if pix == nil {
-			continue
-		}
-		perf.event("a strip was baked in %s off the frame", perfSpan(time.Since(start)))
-		select {
-		case <-w.closed:
-			return
-		case w.done <- stripDone{key: job.key, index: job.index, pix: pix}:
-		default:
-			// The frame has not taken the last one: drop the oldest rather than
-			// hold the baker, a strip the reader has passed being worth nothing.
-			select {
-			case <-w.done:
-			default:
-			}
-			select {
-			case w.done <- stripDone{key: job.key, index: job.index, pix: pix}:
-			case <-w.closed:
-				return
-			default:
-			}
-		}
-	}
+	perf.event("a strip was baked in %s between frames", perfSpan(time.Since(start)))
+	return &stripDone{key: job.key, index: job.index, pix: pix}
 }
 
 // draw bakes one strip into pixels of its own: the offscreen window, sized for
