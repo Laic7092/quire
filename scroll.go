@@ -20,11 +20,13 @@ import (
 // content coordinates in both modes, which is why the panels, the store and the
 // search index need no second code path.
 //
-// The column has no motion of its own. An ask — a notch of the wheel, a key, a
-// drag, a place named by the contents — moves it at once, and the screen draws
-// where it stands: one image, sampled at the row the column reached. There is no
-// glide, no flick and no rate to keep, and no work in the frame that follows the
-// size of the book on screen.
+// The column moves the way the system's scroll views do: a notch of a wheel
+// glides there, a finger that lifts throws it on, an end it runs into takes what
+// is left of its speed and a spring brings it back, and a finger past an end
+// drags a rubber band (see scrollmotion.go, which owns that and nothing else).
+// The place is still one number, scrollY, and the frame still draws it as one
+// image sampled at the row the column reached: the motion moves the number
+// between the frames, it does not add work to them.
 
 // scrollInset is the room the column keeps between its text and the bars above
 // and below it, in DIPs: the same head the paged sheet gives its first line.
@@ -71,36 +73,54 @@ func (a *app) scrollTo(y float32) {
 	a.scrollNow(y)
 }
 
-// scrollNow puts the column at content y in the frame the ask arrived in.
+// scrollNow puts the column at content y in the frame the ask arrived in: a
+// place, as the table of contents, a search hit, Home or the store names one.
+// What was moving it — a throw, a notch, a bounce — stops here.
 func (a *app) scrollNow(y float32) {
 	if a.layout == nil {
 		return
 	}
+	moving := a.scrollMoving()
+	a.stopScroll()
 	a.dismissCover()
 	a.jumpAt = false
 	y = clampf(y, 0, a.maxScroll())
-	if y == a.scrollY {
+	if y == a.scrollY && !moving {
 		return
 	}
-	a.scrollY = y
-	a.afterScroll()
+	a.placeColumn(y)
 	// The column moved where it is drawn: the page is what changed, so it is
 	// the page that is asked to paint again (see view).
 	a.invalidate()
 }
 
-// scrollBy moves the column by dy DIPs, as every scroll asks: a wheel's notch, a
-// key's step, a screenful. The distance lands in the frame it was asked for.
+// placeColumn puts the top of the column at content y in this frame: the bars
+// follow the reader down the flow and come back when the reader does, and the
+// panels and the store hear the place it reached. It is what every movement
+// ends at — a jump, a notch, a throw, a finger — and it reports whether it
+// moved.
+func (a *app) placeColumn(y float32) bool {
+	dy := y - a.scrollY
+	if dy == 0 {
+		return false
+	}
+	a.scrollY = y
+	a.chromeFollow(dy)
+	a.afterScroll()
+	// The folio and the panels show the place the frame draws, and they read it
+	// through the state: without this a throw would move the page under a
+	// percentage that stood still until it stopped.
+	a.changed()
+	return true
+}
+
+// scrollBy moves the column by dy DIPs, as an ask that is a distance rather
+// than a place: a key's step, a screenful. It lands in the frame it arrives in,
+// as the keys do in every scroll view.
 func (a *app) scrollBy(dy float32) {
 	if a.layout == nil || dy == 0 {
 		return
 	}
-	// The bars follow the reader down the column and come back when the reader
-	// does: the chrome is the window's, not the page's.
-	a.chromeFollow(dy)
-	// Any scrolling is a turn of the page as far as the cover is concerned.
-	a.dismissCover()
-	a.jumpAt = false
 	a.scrollNow(a.scrollY + dy)
 }
 
@@ -224,7 +244,12 @@ func (a *app) drawScroll(p *ui.Painter, r ui.Rect) {
 		return
 	}
 	content := column.ContentHeight()
-	y = clampf(y, 0, max(content-view.H, 0))
+	if a.preview != nil {
+		// A preview is the layout the settings sheet is trying on: it is
+		// replaced in a moment, and it is drawn at the place the published
+		// column is showing rather than at a band of its own.
+		y = clampf(y, 0, max(content-view.H, 0))
+	}
 	// The column stands on whole device pixels, and the strips are cut on that
 	// same grid: a strip is sampled at a whole pixel row, so a glyph keeps one
 	// subpixel phase for as long as it shows. show is the content row that lands

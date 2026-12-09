@@ -190,7 +190,7 @@ func (a *app) sheetPlan(page int) (*render.Layout, int) {
 // with it, since a preview is cut for the sheet being dragged to and the
 // published column for the sheet before it.
 func (a *app) columnPlan() (l *render.Layout, y, tileH float32) {
-	l, y, tileH = a.layout, a.scrollY, a.tileH
+	l, y, tileH = a.layout, a.scrollShown(), a.tileH
 	if a.preview == nil || a.layout == nil {
 		return l, y, tileH
 	}

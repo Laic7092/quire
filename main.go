@@ -370,6 +370,9 @@ type app struct {
 	dragAt     time.Time
 	dragY      float32
 	dragV      float32
+	// motion is what moves the column between the asks: a wheel's notch on its
+	// way, a throw slowing down, an end springing back (see scrollmotion.go).
+	motion scrollMotion
 	// midTapAt and midTapRun count taps in the middle of a phone's page: three
 	// of them in quick succession open the performance monitor, which no key
 	// can on a phone (see perfhud.go).

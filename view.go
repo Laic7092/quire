@@ -130,7 +130,7 @@ const serifHead = "book-serif, serif"
 var debugScroll = os.Getenv("QUIRE_DEBUG_SCROLL") != ""
 
 func (a *app) gestureActive() bool {
-	return a.selDragging || a.dragScroll || a.swipePage
+	return a.selDragging || a.dragScroll || a.swipePage || a.scrollMoving()
 }
 
 // view builds the window: the library, or the book being read with its tools at
@@ -306,6 +306,10 @@ func (a *app) frame() {
 	if syncFields() {
 		a.dirty++
 	}
+	// The column's own motion — a notch on its way, a throw slowing down, an end
+	// springing back — moves it here, before the frame lays out and draws what
+	// it moved to (see scrollmotion.go).
+	a.stepScroll()
 	// What the app said changed where there was no window to show it is written
 	// here, inside this frame's pass.
 	a.flushState()

@@ -70,17 +70,18 @@ func (a *app) handlePageInput(ev pageInput) bool {
 			return false
 		}
 		perf.scrolled(ev.dy, ev.precise)
-		// A delta a device reports as it happens is the movement itself: it lands
-		// in the frame it arrives in. A notch is a distance asked for, which the
-		// column moves by — one ask looks the same whether it came from a wheel,
-		// a key or a screenful.
+		// A delta a device reports as it happens — a touchpad, a scroll bar —
+		// is the movement itself: the column takes it where it stands, and
+		// whatever was moving it gives way.
 		if ev.precise {
-			a.scrollBy(ev.dy)
+			a.scrollNow(a.scrollY + ev.dy)
 		} else {
-			// A notch comes in the platform's lines, which the toolkit has
-			// already turned into DIPs: the count is kept and the size is the
-			// book's (see wheelDistance).
-			a.scrollBy(a.wheelDistance(ev.dy))
+			// A notch is a distance asked for, and the column glides there along
+			// the ease out a wheel scrolls with in every scroll view. It comes
+			// in the platform's lines, which the toolkit has already turned into
+			// DIPs: the count is kept and the size is the book's (see
+			// wheelDistance).
+			a.glideBy(a.wheelDistance(ev.dy))
 		}
 		return true
 	case pagePointerDown:
@@ -96,6 +97,16 @@ func (a *app) handlePageInput(ev pageInput) bool {
 		}
 		if a.layout == nil {
 			return false
+		}
+		if a.scrollMoving() {
+			// A press on a column on its way stops it, as a finger does on a
+			// scroll view, and taps nothing: the reader wanted to catch it, not
+			// to act under it.
+			a.stopScroll()
+			a.pressDead = true
+			a.selDragging = false
+			a.invalidate()
+			return true
 		}
 		loc, ok := a.pageLocation(ev.x, ev.y)
 		if !ok {
@@ -122,7 +133,7 @@ func (a *app) handlePageInput(ev pageInput) bool {
 		// A finger dragging the scrolling column owns the move from the first
 		// DIP past the slop; a page swipe owns it until the finger lifts.
 		if a.dragScroll {
-			a.dragScrollTo(ev)
+			a.dragColumn(ev)
 			return true
 		}
 		if a.swipePage {
@@ -164,7 +175,7 @@ func (a *app) handlePageInput(ev pageInput) bool {
 				// page alone.
 				if a.scrolling() {
 					a.startScrollDrag()
-					a.dragScrollTo(ev)
+					a.dragColumn(ev)
 					return true
 				}
 				if absf(dx) > absf(dy)*1.2 && absf(dx) > swipePageMin {
@@ -304,29 +315,30 @@ func (a *app) countMidTap() bool {
 const swipePageMin = 36
 
 // startScrollDrag hands the press to the scrolling column: the selection the
-// press began is dropped, and the column follows the finger from where it was.
+// press began is dropped, and the column follows the finger from where it shows,
+// which is where a finger that caught a bounce found it.
 func (a *app) startScrollDrag() {
 	a.clearSelection()
 	a.dragScroll = true
 	a.selDragging = false
-	a.dragFrom = a.scrollY
+	a.dragFrom = a.scrollShown()
+	a.stopScroll()
+	a.dismissCover()
+	a.jumpAt = false
 	a.dragY = a.pressY
 	a.dragAt = a.clock()
 	a.dragV = 0
 }
 
-// dragScrollTo moves the column with the finger: content follows it, so a finger
-// going down takes the page back up the flow.
-func (a *app) dragScrollTo(ev pageInput) {
-	a.dragY = ev.y
-	a.scrollNow(a.dragFrom - (ev.y - a.pressY))
-}
-
-// endScrollDrag ends a drag with the column where the finger left it: a lift is
-// not a throw, and the column does not travel on after the hand.
+// endScrollDrag ends a drag where the finger left the column, and throws it on
+// if the finger was still moving when it lifted: a finger that settled before
+// the lift leaves the column where it is, as a scroll view's does.
 func (a *app) endScrollDrag() {
 	a.dragScroll = false
 	a.selDragging = false
+	if a.clock().Sub(a.dragAt) <= scrollThrowGap && absf(a.dragV) > scrollStop {
+		a.throwBy(a.dragV)
+	}
 	a.dragV = 0
 }
 

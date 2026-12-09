@@ -11,7 +11,7 @@
 ## 一帧的路径
 
 ```
-wheel → scrollY → body.Repaint
+wheel → glideBy/scrollNow → stepScroll（每帧） → scrollY → body.Repaint
   syncStrips(key)    布局/列宽/条带高/fade/纸色 变了就丢全部条带
   pumpStrips()       收烘焙线程交回来的像素（不等待）
   对每张可见条带：
@@ -26,6 +26,26 @@ wheel → scrollY → body.Repaint
 烘焙线程（`stripworker.go`）用**一个**复用的离屏 `ui.Tester`，把一条带子的显示列表按
 屏幕比例画进去，`copyOf` 拷出像素后交给帧。`jobs` 容量 3（视口两张 + 前方一张），
 `done` 容量 4。条带没到时帧不等它，退回重放。
+
+## 滚动的手感：常数照抄系统
+
+手感不是自己调的，是 UIScrollView / AppKit 的常数（`scrollmotion.go`），因为「像系统」
+就是把那些数抄对：
+
+| | 常数 | 出处 |
+|---|---|---|
+| 滚轮一格 | 150 ms 三次缓出，叠在上一格的剩余上 | mygo `wheel.go` / 浏览器 |
+| 触控板 | 精确 DIP，当帧落地，中途打断其它运动 | 同上 |
+| 抛出 | `0.998^(t/ms)` 衰减，`< 20 DIP/s` 停 | UIScrollView.normal |
+| 越界橡皮筋 | `(1 - 1/(d·0.55/dim + 1))·dim` | UIKit |
+| 回弹 | 临界阻尼弹簧 `ω = 14.14 rad/s` | UIScrollView bounce |
+| 拖动起手 | 8 DIP slop，100 ms press delay | UIKit / Android |
+
+位移仍是 `scrollY` 一个数，越界那点另记在 `motion.over`：面板、store、选区读的永远是
+夹在书里的 `scrollY`，只有绘制读 `scrollShown()`。所以「滚过头」不会写进阅读位置。
+
+一帧的成本没变：运动是每帧几行浮点，绘制仍是「一次采样、0 个字形」
+（`BenchmarkScrollStripFrame` 115 µs / 0 glyphs，与没有运动时相同）。
 
 ## 为什么是条带，不是瓦片，也不是「更细的 damage」
 
